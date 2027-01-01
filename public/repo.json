@@ -6,12 +6,12 @@
   {
    "id": "com.fluxxis.lineageqs",
    "name": "LineageQS",
-   "version": "1.1",
-   "author": "Lumid / Fluxxis",
-   "description": "Android-style Control Center for iOS 27. Own overlay window so the panel actually appears. Accent colours in jinsb. Mobile Data uses the selected SIM/eSIM without closing CC.",
+   "version": "1.2",
+   "author": "Fluxxis, after Lumid / makr",
+   "description": "Android quick settings in place of Control Center, same attach method as LumiRepo LineageQS. Accent colour in jinsb. Mobile Data toggles the selected SIM/eSIM without closing the panel.",
    "section": "Control Center",
-   "file": "packages/com.fluxxis.lineageqs-1.1.json",
-   "sha256": "117d481142506c69541eb1b24cc02f3f3e910fba417ff3c24d1898fcb7f49478",
+   "file": "packages/com.fluxxis.lineageqs-1.2.json",
+   "sha256": "3db0dc95e9fce8ec9bf74308e9d9773a5517d0f19767b0db01ff52e9d0e62a18",
    "icon": "icons/com.fluxxis.lineageqs.png"
   },
   {

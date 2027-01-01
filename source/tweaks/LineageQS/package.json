@@ -1,10 +1,10 @@
 {
   "id": "com.fluxxis.lineageqs",
   "name": "LineageQS",
-  "version": "1.1",
-  "author": "Lumid / Fluxxis",
+  "version": "1.2",
+  "author": "Fluxxis, after Lumid / makr",
   "section": "Control Center",
-  "description": "Android-style Control Center for iOS 27. Own overlay window so the panel actually appears. Accent colours in jinsb. Mobile Data uses the selected SIM/eSIM without closing CC.",
+  "description": "Android quick settings in place of Control Center, same attach method as LumiRepo LineageQS. Accent colour in jinsb. Mobile Data toggles the selected SIM/eSIM without closing the panel.",
   "prefs": [
     {
       "key": "accentColor",
@@ -48,20 +48,8 @@
       "default": "#FF6B9D"
     },
     {
-      "key": "panelTint",
-      "title": "Tint panel with accent (Light Mode)",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "compact",
-      "title": "Compact tiles",
-      "kind": "switch",
-      "default": false
-    },
-    {
       "kind": "note",
-      "title": "Tap a tile to toggle. Mobile Data uses the line already selected for internet (eSIM or SIM) and keeps Control Center open. Hold a tile to open its Settings page."
+      "title": "Hold a tile to open its settings. Tap Mobile Data to turn the internet line on or off without closing Control Center. Tap beside the tiles or swipe up to close."
     }
   ]
 }
