@@ -1,0 +1,27 @@
+{
+  "id": "com.fluxxis.hidenotchbar",
+  "name": "Hide Notch Bar",
+  "version": "1.0",
+  "author": "Fluxxis",
+  "section": "Status Bar",
+  "description": "Hides status bar indicators on notch iPhones: clock, signal, Wi-Fi, battery, location, hotspot, call, screen recording and the in-app return banner.",
+  "only": "bar",
+  "prefs": [
+    {
+      "key": "hideAll",
+      "title": "Hide all status bar indicators",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "hideActivity",
+      "title": "Hide call / recording / location pills",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "kind": "note",
+      "title": "Works on iPhones with a notch. Dynamic Island and iPhone Duo are left alone. Turn the tweak off to bring the indicators back."
+    }
+  ]
+}

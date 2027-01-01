@@ -1,10 +1,10 @@
 {
   "id": "com.fluxxis.lineageqs",
   "name": "LineageQS",
-  "version": "1.4",
+  "version": "1.5",
   "author": "Fluxxis, after Lumid / makr",
   "section": "Control Center",
-  "description": "Android quick settings in place of Control Center. On iPhone 14 and older the stock status indicators stay: call, screen recording, location, hotspot. Accent colour in jinsb.",
+  "description": "Android quick settings in place of Control Center. Accent colour in jinsb. Tiles toggle in place: Mobile Data, Hotspot, Night Light, Location and the rest no longer close the panel.",
   "prefs": [
     {
       "key": "accentColor",

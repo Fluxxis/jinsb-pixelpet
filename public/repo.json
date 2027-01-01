@@ -1,17 +1,29 @@
 {
  "name": "Fluxxis Repo",
- "description": "PixelPet & LineageQS (custom accent colors + Dual-SIM/eSIM Mobile Data fix) for jinsb (iOS 27).",
+ "description": "PixelPet, LineageQS and Hide Notch Bar for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
   {
+   "id": "com.fluxxis.hidenotchbar",
+   "name": "Hide Notch Bar",
+   "version": "1.0",
+   "author": "Fluxxis",
+   "description": "Hides status bar indicators on notch iPhones: clock, signal, Wi-Fi, battery, location, hotspot, call, screen recording and the in-app return banner.",
+   "section": "Status Bar",
+   "only": "bar",
+   "file": "packages/com.fluxxis.hidenotchbar-1.0.json",
+   "sha256": "fdc03ccf2ff481e493baf6c1bd51851c6f28aadefaf3174e05a7c81f9842d671",
+   "icon": "icons/com.fluxxis.hidenotchbar.png"
+  },
+  {
    "id": "com.fluxxis.lineageqs",
    "name": "LineageQS",
-   "version": "1.4",
+   "version": "1.5",
    "author": "Fluxxis, after Lumid / makr",
-   "description": "Android quick settings in place of Control Center. On iPhone 14 and older the stock status indicators stay: call, screen recording, location, hotspot. Accent colour in jinsb.",
+   "description": "Android quick settings in place of Control Center. Accent colour in jinsb. Tiles toggle in place: Mobile Data, Hotspot, Night Light, Location and the rest no longer close the panel.",
    "section": "Control Center",
-   "file": "packages/com.fluxxis.lineageqs-1.4.json",
-   "sha256": "803e845f49e27756dc0e2bfc28345f9d62fb16f8347e9be20941df7192de63cf",
+   "file": "packages/com.fluxxis.lineageqs-1.5.json",
+   "sha256": "b52e9285ebf83460379f302cf81b1df11da9430a8faa9899c662c89b8946fd06",
    "icon": "icons/com.fluxxis.lineageqs.png"
   },
   {
