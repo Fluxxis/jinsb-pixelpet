@@ -1,4 +1,4 @@
-// Qennnt Windows 1.4 for 34306/jinsb (iOS 27)
+// Qennnt Windows 1.5 for 34306/jinsb (iOS 27)
 // Hold an app card in the switcher to open that app in a small live window.
 
 const TAG = 0x51574E;
@@ -117,29 +117,54 @@ function sceneFromApp(app) {
   }
   return unwrapScene(kvc(app, "_mainScene")) || unwrapScene(kvc(app, "_scene"));
 }
+function mapEntries(map) {
+  const out = [];
+  if (!map) return out;
+  if (Array.isArray(map)) {
+    for (const value of map) out.push(["", value]);
+    return out;
+  }
+  const keys = [];
+  try { if (typeof map.allKeys === "function") keys.push(...asList(map.allKeys())); } catch (e) {}
+  if (!keys.length) {
+    try { for (const key of Object.keys(map)) keys.push(key); } catch (e) {}
+  }
+  for (const key of keys) {
+    let value = null;
+    try { value = typeof map.objectForKey_ === "function" ? map.objectForKey_(key) : map[key]; } catch (e) { value = map[key]; }
+    out.push([String(key), value]);
+  }
+  if (!out.length) {
+    try { if (typeof map.allValues === "function") for (const value of asList(map.allValues())) out.push(["", value]); } catch (e) {}
+  }
+  return out;
+}
+function sceneMatches(obj, key, bid) {
+  if (key && key.indexOf(bid) >= 0) return true;
+  const sid = sceneIdOf(obj) || attempt("sid", () => has(obj, "sceneIdentifier") ? String(obj.sceneIdentifier() || "") : "", "");
+  if (sid && sid.indexOf(bid) >= 0) return true;
+  const app = has(obj, "application") ? attempt("happ", () => obj.application(), null) : null;
+  return !!(app && has(app, "bundleIdentifier") && String(app.bundleIdentifier() || "") === bid);
+}
 function sceneInMap(map, bid) {
   if (!map || !bid) return null;
-  if (has(map, "objectForKey:")) {
-    const direct = unwrapScene(attempt("map", () => map.objectForKey_(bid), null));
-    if (direct) return direct;
-  }
-  const keys = has(map, "allKeys") ? asList(attempt("keys", () => map.allKeys(), [])) : [];
-  for (const key of keys) {
-    if (String(key).indexOf(bid) < 0) continue;
-    const scene = unwrapScene(attempt("mapKey", () => map.objectForKey_(key), null));
+  for (const [key, value] of mapEntries(map)) {
+    if (!sceneMatches(value, key, bid) && !(key && key.indexOf(bid) >= 0)) continue;
+    const scene = unwrapScene(value);
     if (scene) return scene;
   }
-  const values = has(map, "allValues") ? asList(attempt("values", () => map.allValues(), [])) : [];
-  for (const handle of values) {
-    const sid = sceneIdOf(handle) || attempt("sid", () => has(handle, "sceneIdentifier") ? String(handle.sceneIdentifier() || "") : "", "");
-    const app = has(handle, "application") ? attempt("happ", () => handle.application(), null) : null;
-    const appBid = app && has(app, "bundleIdentifier") ? String(app.bundleIdentifier() || "") : "";
-    if ((sid && sid.indexOf(bid) >= 0) || appBid === bid) {
-      const scene = unwrapScene(handle);
-      if (scene) return scene;
-    }
-  }
   return null;
+}
+function nativeScene(bid) {
+  const helper = cls("MWSceneHelper");
+  if (!helper) return null;
+  try { helper.wakeUpScene_(bid); } catch (e) {}
+  return unwrapScene(attempt("mwScene", () => helper.getFBScene_(bid), null));
+}
+function nativeHost(bid) {
+  const helper = cls("MWSceneHelper");
+  if (!helper) return null;
+  return attempt("mwHost", () => helper.createLayerHostView_(bid), null);
 }
 function sceneFromView(view) {
   let v = view;
@@ -198,6 +223,8 @@ function sceneIdOf(scene) {
   return "";
 }
 function sceneFor(bid) {
+  const native = nativeScene(bid);
+  if (native) return native;
   const live = sceneFromLiveViews(bid);
   if (live) return live;
   const fromApp = sceneFromApp(appFor(bid));
@@ -223,7 +250,8 @@ function sceneFor(bid) {
     const handle = attempt("handleId", () => mgr.existingSceneHandleForSceneIdentifier_(bid), null);
     if (handle && has(handle, "scene") && handle.scene()) return handle.scene();
   }
-  const scenes = attempt("allScenes", () => has(mgr, "allScenes") ? asList(mgr.allScenes()) : [], []);
+  const rawScenes = attempt("allScenes", () => has(mgr, "allScenes") ? mgr.allScenes() : [], []);
+  const scenes = Array.isArray(rawScenes) ? rawScenes : asList(rawScenes);
   for (const scene of scenes) {
     const sid = sceneIdOf(scene);
     if (sid && sid.indexOf(bid) >= 0) return scene;
@@ -262,7 +290,7 @@ function prepareHost(view) {
   attempt("present", () => {
     if (!has(view, "_setPresentationContext:")) return;
     const C = cls("UIScenePresentationContext");
-    if (!C || !C.instancesRespondToSelector_("_initWithDefaultValues")) return;
+    if (!C) return;
     const ctx = C.alloc()._initWithDefaultValues();
     if (ctx) view._setPresentationContext_(ctx);
   });
@@ -280,20 +308,19 @@ function prepareHost(view) {
   });
   return view;
 }
-function hostViewFor(scene) {
+function hostViewFor(scene, bid) {
+  const ready = nativeHost(bid);
+  if (ready) { say("host", "MWSceneHelper"); return prepareHost(ready); }
   scene = unwrapScene(scene);
   if (!scene) return null;
   const makers = [
     ["_UISceneLayerHostContainerView", (C) => {
-      if (C.instancesRespondToSelector_("initWithScene:debugDescription:")) {
-        return C.alloc().initWithScene_debugDescription_(scene, "QennntWindows");
-      }
-      if (C.instancesRespondToSelector_("initWithScene:")) return C.alloc().initWithScene_(scene);
+      try { return C.alloc().initWithScene_debugDescription_(scene, "QennntWindows"); } catch (e) {}
+      try { return C.alloc().initWithScene_(scene); } catch (e) { say("host init", e); }
       return null;
     }],
     ["_UIScenePresentationView", (C) => {
-      if (!C.instancesRespondToSelector_("initWithScene:")) return null;
-      return C.alloc().initWithScene_(scene);
+      try { return C.alloc().initWithScene_(scene); } catch (e) { return null; }
     }]
   ];
   for (const [name, make] of makers) {
@@ -440,9 +467,13 @@ function placeholder(bid, w, h) {
 }
 function attachContent(item, content) {
   if (!item || !content) return;
+  const previous = item.content;
   item.content = content;
   content.setUserInteractionEnabled_(1);
   mark(content, item.bid);
+  if (previous && previous !== content) {
+    try { previous.removeFromSuperview(); } catch (e) {}
+  }
   item.root.insertSubview_atIndex_(content, 0);
   const wait = item.root.viewWithTag_(TAG + 8);
   if (wait) wait.removeFromSuperview();
@@ -450,23 +481,34 @@ function attachContent(item, content) {
 }
 function retryHost(bid, left) {
   const item = windows[bid];
-  if (!item || item.content || left <= 0) return;
+  if (!item || item.live || left <= 0) return;
   if (!item.scene) item.scene = sceneFor(bid);
-  if (!item.scene) { say("retry no scene", bid); after(0.25, () => retryHost(bid, left - 1)); return; }
-  setSceneLive(item.scene, true, screenSize());
-  const content = hostViewFor(item.scene);
-  if (content) { attachContent(item, content); say("host ready", bid); return; }
+  if (item.scene) setSceneLive(item.scene, true, screenSize());
+  const content = hostViewFor(item.scene, bid);
+  if (!content && !item.scene) say("retry no scene", bid);
+  if (content) { attachContent(item, content); item.live = true; say("host ready", bid); return; }
   after(0.25, () => retryHost(bid, left - 1));
 }
-function createWindow(bid, fromSwitcher, knownScene) {
+function snapshotCard(view) {
+  let v = view;
+  for (let i = 0; i < 10 && v; i++) {
+    if (switcherClass(v) || (has(v, "appLayout") && v.appLayout())) {
+      const snap = attempt("snap", () => v.snapshotViewAfterScreenUpdates_(0), null);
+      if (snap) return snap;
+    }
+    v = attempt("super", () => v.superview(), null);
+  }
+  return null;
+}
+function createWindow(bid, fromSwitcher, knownScene, card) {
   try {
-    return openWindow(bid, fromSwitcher, knownScene);
+    return openWindow(bid, fromSwitcher, knownScene, card);
   } catch (e) {
     say("create", bid, e);
     return false;
   }
 }
-function openWindow(bid, fromSwitcher, knownScene) {
+function openWindow(bid, fromSwitcher, knownScene, card) {
   if (!active || !bid || bid === "com.apple.springboard") return false;
   if (windows[bid]) {
     bringFront(windows[bid]);
@@ -480,8 +522,11 @@ function openWindow(bid, fromSwitcher, knownScene) {
   if (!scene) say("no scene for", bid);
   else say("scene", bid, sceneIdOf(scene) || "yes");
   if (scene) setSceneLive(scene, true, screenSize());
-  const content = scene ? hostViewFor(scene) : null;
+  let content = scene ? hostViewFor(scene, bid) : hostViewFor(null, bid);
+  let live = !!content;
+  if (!content) content = snapshotCard(card);
   if (!content) say("no host view yet", bid);
+  else if (!live) say("card snapshot", bid);
 
   const size = winSize();
   const saved = loadPos(bid);
@@ -551,14 +596,14 @@ function openWindow(bid, fromSwitcher, knownScene) {
   const reflow = !!(settings && has(settings, "setFrame:"));
   const item = {
     bid, scene, content, win, root, bar, title, close, min, full, grip,
-    x: pos[0], y: pos[1], w: size[0], h: size[1], minimized: false, reflow
+    x: pos[0], y: pos[1], w: size[0], h: size[1], minimized: false, reflow, live
   };
   windows[bid] = item;
   if (scene) setSceneLive(scene, true, reflow ? [size[0], size[1] - BAR_H] : screenSize());
   layoutItem(item);
   win.setHidden_(0);
   try { win.makeKeyAndVisible(); } catch (e) {}
-  if (!content) retryHost(bid, 10);
+  if (!live) after(0.15, () => retryHost(bid, 12));
   if (fromSwitcher) after(0.35, dismissSwitcher);
   else goHome();
   say("window", bid, content ? (reflow ? "reflow" : "scale") : "waiting");
@@ -710,7 +755,7 @@ function openHeldCard(view) {
   const bid = bundleFromSwitcher(view);
   say("hold card", bid || "unknown");
   if (!bid) return false;
-  return createWindow(bid, true, sceneFromView(view));
+  return createWindow(bid, true, sceneFromView(view), view);
 }
 function cancelPress() {
   press = null;
@@ -737,7 +782,7 @@ function watchSwitcherTouch(win, event) {
       const hitView = press.hit;
       press = null;
       say("held", held);
-      createWindow(held, true, sceneFromView(hitView) || sceneFromLiveViews(held));
+      createWindow(held, true, sceneFromView(hitView) || sceneFromLiveViews(held), hitView);
     });
   } else if (press && phase === 1) {
     if (Math.abs(x - press.x) > 18 || Math.abs(y - press.y) > 18) cancelPress();
@@ -749,7 +794,7 @@ function keepAlive() {
   if (!active) return;
   for (const bid of Object.keys(windows)) {
     const item = windows[bid];
-    if (!item.content) retryHost(bid, 1);
+    if (!item.live) retryHost(bid, 1);
     const size = item.reflow && !item.minimized ? [item.w, Math.max(1, item.h - BAR_H)] : screenSize();
     setSceneLive(item.scene, true, size);
   }
@@ -809,7 +854,7 @@ function start() {
   setupHooks();
   startTimers();
   scanGestures();
-  say("1.4 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
+  say("1.5 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class", cls("MWSceneHelper") ? "milkyway" : "no milkyway");
 }
 
 onSwitch((on) => {
