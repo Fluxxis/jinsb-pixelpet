@@ -6,12 +6,12 @@
   {
    "id": "com.fluxxis.pixelpet",
    "name": "PixelPet",
-   "version": "1.4",
+   "version": "2.0",
    "author": "Fluxxis",
-   "description": "Draggable floating pixel-art companion (24 characters: boys, animals, girls). Reacts to tap, drag, charging, low battery, music, night, notifications and silent mode.",
+   "description": "Fully rigged 60fps articulated pixel-art companion (24 characters: boys, animals, girls) with multi-part limb/head/hair animations and RPG emotion bubbles.",
    "section": "Home Screen",
-   "file": "packages/com.fluxxis.pixelpet-1.4.json",
-   "sha256": "a0eb79932ce503beecff8a813a7880796f214f84bf8c05f34946a6ea48f937f2",
+   "file": "packages/com.fluxxis.pixelpet-2.0.json",
+   "sha256": "cfa73a3cf7144d30fa44ab847d0c05a227581ca7b6e578215eddecb25e302e26",
    "icon": "icons/com.fluxxis.pixelpet.png"
   }
  ]

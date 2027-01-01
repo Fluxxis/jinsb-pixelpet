@@ -34,14 +34,13 @@ def make_square_icon(src_path: Path, dst_path: Path, size: int = 128) -> None:
     canvas.save(dst_path, "PNG", optimize=True)
 
 
-def encode_sprite_b64(path: Path, max_height: int | None = None) -> str:
+def encode_sprite_b64(path: Path, scale: float = 1.0) -> str:
     img = Image.open(path).convert("RGBA")
-    if max_height is not None and img.height > max_height:
-        scale = max_height / img.height
+    if scale < 1.0:
         nw = max(1, int(round(img.width * scale)))
         nh = max(1, int(round(img.height * scale)))
         img = img.resize((nw, nh), Image.Resampling.NEAREST)
-    quantized = img.quantize(colors=128, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    quantized = img.quantize(colors=96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     buf = io.BytesIO()
     quantized.save(buf, "PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode("ascii")
@@ -49,20 +48,37 @@ def encode_sprite_b64(path: Path, max_height: int | None = None) -> str:
 
 def build_embedded_assets_block() -> str:
     catalog = json.loads((RES / "catalog.json").read_text(encoding="utf-8"))
-    chars_b64: dict[str, str] = {}
+    rigs: dict[str, dict] = {}
     char_order: list[str] = []
     for entry in catalog["characters"]:
         cid = entry["id"]
-        char_path = RES / entry["image"]
-        chars_b64[cid] = encode_sprite_b64(char_path, max_height=110)
         char_order.append(cid)
+        ch_h = max(1, entry["height"])
+        scale = min(1.0, 108.0 / ch_h)
+        parts_out = []
+        for p in entry.get("parts", []):
+            part_path = RES / p["image"]
+            parts_out.append({
+                "n": p["name"],
+                "x": p["nx"],
+                "y": p["ny"],
+                "w": p["nw"],
+                "h": p["nh"],
+                "ax": p["ax"],
+                "ay": p["ay"],
+                "b64": encode_sprite_b64(part_path, scale=scale),
+            })
+        rigs[cid] = {
+            "ar": entry["aspectRatio"],
+            "parts": parts_out,
+        }
 
     fx_b64: dict[str, str] = {}
     for fx_path in sorted((RES / "fx").glob("*.png")):
-        fx_b64[fx_path.stem] = encode_sprite_b64(fx_path, max_height=None)
+        fx_b64[fx_path.stem] = encode_sprite_b64(fx_path, scale=1.0)
 
     return (
-        f"const CHARS_B64 = {json.dumps(chars_b64, separators=(',', ':'))};\n"
+        f"const CHARS_RIG = {json.dumps(rigs, separators=(',', ':'))};\n"
         f"const FX_B64 = {json.dumps(fx_b64, separators=(',', ':'))};\n"
         f"const CHAR_ORDER = {json.dumps(char_order, separators=(',', ':'))};"
     )
@@ -70,7 +86,7 @@ def build_embedded_assets_block() -> str:
 
 def inject_embedded_assets(tweak_js: str) -> str:
     placeholder = (
-        "const CHARS_B64 = {};\n"
+        "const CHARS_RIG = {};\n"
         "const FX_B64 = {};\n"
         "const CHAR_ORDER = [];"
     )

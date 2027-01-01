@@ -23,7 +23,69 @@
       "image": "characters/boy_black/base.png",
       "width": 207,
       "height": 414,
-      "aspectRatio": 0.5
+      "aspectRatio": 0.5,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/boy_black/part_leg_l.png",
+          "nx": 0.21256,
+          "ny": 0.77053,
+          "nw": 0.37198,
+          "nh": 0.21981,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/boy_black/part_leg_r.png",
+          "nx": 0.58454,
+          "ny": 0.77053,
+          "nw": 0.28986,
+          "nh": 0.21981,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/boy_black/part_arm_l.png",
+          "nx": 0.18357,
+          "ny": 0.43237,
+          "nw": 0.1401,
+          "nh": 0.35024,
+          "ax": 0.85,
+          "ay": 0.12
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/boy_black/part_arm_r.png",
+          "nx": 0.70531,
+          "ny": 0.46618,
+          "nw": 0.1401,
+          "nh": 0.31643,
+          "ax": 0.15,
+          "ay": 0.12
+        },
+        {
+          "name": "torso",
+          "image": "characters/boy_black/part_torso.png",
+          "nx": 0.28986,
+          "ny": 0.3913,
+          "nw": 0.44928,
+          "nh": 0.41304,
+          "ax": 0.5,
+          "ay": 0.6
+        },
+        {
+          "name": "head",
+          "image": "characters/boy_black/part_head.png",
+          "nx": 0.02899,
+          "ny": 0.01449,
+          "nw": 0.97101,
+          "nh": 0.41304,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "boy_white_glasses",
@@ -32,7 +94,69 @@
       "image": "characters/boy_white_glasses/base.png",
       "width": 203,
       "height": 403,
-      "aspectRatio": 0.5037
+      "aspectRatio": 0.5037,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/boy_white_glasses/part_leg_l.png",
+          "nx": 0.21182,
+          "ny": 0.67494,
+          "nw": 0.35468,
+          "nh": 0.31514,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/boy_white_glasses/part_leg_r.png",
+          "nx": 0.5665,
+          "ny": 0.67494,
+          "nw": 0.3202,
+          "nh": 0.31762,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/boy_white_glasses/part_arm_l.png",
+          "nx": 0.21182,
+          "ny": 0.47891,
+          "nw": 0.13793,
+          "nh": 0.20844,
+          "ax": 0.85,
+          "ay": 0.12
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/boy_white_glasses/part_arm_r.png",
+          "nx": 0.71429,
+          "ny": 0.42928,
+          "nw": 0.21182,
+          "nh": 0.25806,
+          "ax": 0.15,
+          "ay": 0.12
+        },
+        {
+          "name": "torso",
+          "image": "characters/boy_white_glasses/part_torso.png",
+          "nx": 0.31527,
+          "ny": 0.40199,
+          "nw": 0.4335,
+          "nh": 0.30769,
+          "ax": 0.5,
+          "ay": 0.6
+        },
+        {
+          "name": "head",
+          "image": "characters/boy_white_glasses/part_head.png",
+          "nx": 0.02956,
+          "ny": 0.01489,
+          "nw": 0.97044,
+          "nh": 0.42432,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "boy_cat",
@@ -41,7 +165,69 @@
       "image": "characters/boy_cat/base.png",
       "width": 247,
       "height": 403,
-      "aspectRatio": 0.6129
+      "aspectRatio": 0.6129,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/boy_cat/part_leg_l.png",
+          "nx": 0.16599,
+          "ny": 0.69727,
+          "nw": 0.27935,
+          "nh": 0.30273,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/boy_cat/part_leg_r.png",
+          "nx": 0.44534,
+          "ny": 0.6799,
+          "nw": 0.4413,
+          "nh": 0.3201,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/boy_cat/part_arm_l.png",
+          "nx": 0.417,
+          "ny": 0.45658,
+          "nw": 0.08502,
+          "nh": 0.23573,
+          "ax": 0.85,
+          "ay": 0.12
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/boy_cat/part_arm_r.png",
+          "nx": 0.7247,
+          "ny": 0.45658,
+          "nw": 0.08502,
+          "nh": 0.23573,
+          "ax": 0.15,
+          "ay": 0.12
+        },
+        {
+          "name": "torso",
+          "image": "characters/boy_cat/part_torso.png",
+          "nx": 0.47368,
+          "ny": 0.40943,
+          "nw": 0.27935,
+          "nh": 0.30521,
+          "ax": 0.5,
+          "ay": 0.6
+        },
+        {
+          "name": "head",
+          "image": "characters/boy_cat/part_head.png",
+          "nx": 0.0,
+          "ny": 0.01489,
+          "nw": 1.0,
+          "nh": 0.43176,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "boy_headphones",
@@ -50,7 +236,69 @@
       "image": "characters/boy_headphones/base.png",
       "width": 251,
       "height": 413,
-      "aspectRatio": 0.6077
+      "aspectRatio": 0.6077,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/boy_headphones/part_leg_l.png",
+          "nx": 0.31873,
+          "ny": 0.70218,
+          "nw": 0.17928,
+          "nh": 0.29782,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/boy_headphones/part_leg_r.png",
+          "nx": 0.49801,
+          "ny": 0.70218,
+          "nw": 0.43028,
+          "nh": 0.29782,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/boy_headphones/part_arm_l.png",
+          "nx": 0.251,
+          "ny": 0.43584,
+          "nw": 0.14741,
+          "nh": 0.27845,
+          "ax": 0.85,
+          "ay": 0.12
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/boy_headphones/part_arm_r.png",
+          "nx": 0.78088,
+          "ny": 0.44794,
+          "nw": 0.14741,
+          "nh": 0.26634,
+          "ax": 0.15,
+          "ay": 0.12
+        },
+        {
+          "name": "torso",
+          "image": "characters/boy_headphones/part_torso.png",
+          "nx": 0.37052,
+          "ny": 0.4092,
+          "nw": 0.43825,
+          "nh": 0.32688,
+          "ax": 0.5,
+          "ay": 0.6
+        },
+        {
+          "name": "head",
+          "image": "characters/boy_headphones/part_head.png",
+          "nx": 0.0,
+          "ny": 0.01453,
+          "nw": 1.0,
+          "nh": 0.43099,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "boy_blond_heart",
@@ -59,7 +307,69 @@
       "image": "characters/boy_blond_heart/base.png",
       "width": 210,
       "height": 409,
-      "aspectRatio": 0.5134
+      "aspectRatio": 0.5134,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/boy_blond_heart/part_leg_l.png",
+          "nx": 0.2,
+          "ny": 0.76773,
+          "nw": 0.36667,
+          "nh": 0.23227,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/boy_blond_heart/part_leg_r.png",
+          "nx": 0.56667,
+          "ny": 0.76773,
+          "nw": 0.23333,
+          "nh": 0.22738,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/boy_blond_heart/part_arm_l.png",
+          "nx": 0.1381,
+          "ny": 0.43765,
+          "nw": 0.14762,
+          "nh": 0.19804,
+          "ax": 0.85,
+          "ay": 0.12
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/boy_blond_heart/part_arm_r.png",
+          "nx": 0.67143,
+          "ny": 0.43765,
+          "nw": 0.28095,
+          "nh": 0.3423,
+          "ax": 0.15,
+          "ay": 0.12
+        },
+        {
+          "name": "torso",
+          "image": "characters/boy_blond_heart/part_torso.png",
+          "nx": 0.25238,
+          "ny": 0.41076,
+          "nw": 0.45238,
+          "nh": 0.3912,
+          "ax": 0.5,
+          "ay": 0.6
+        },
+        {
+          "name": "head",
+          "image": "characters/boy_blond_heart/part_head.png",
+          "nx": 0.02857,
+          "ny": 0.01467,
+          "nw": 0.94286,
+          "nh": 0.43276,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "boy_demon",
@@ -68,7 +378,69 @@
       "image": "characters/boy_demon/base.png",
       "width": 225,
       "height": 403,
-      "aspectRatio": 0.5583
+      "aspectRatio": 0.5583,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/boy_demon/part_leg_l.png",
+          "nx": 0.18222,
+          "ny": 0.78412,
+          "nw": 0.23111,
+          "nh": 0.20596,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/boy_demon/part_leg_r.png",
+          "nx": 0.41333,
+          "ny": 0.78412,
+          "nw": 0.52889,
+          "nh": 0.20596,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/boy_demon/part_arm_l.png",
+          "nx": 0.21333,
+          "ny": 0.48139,
+          "nw": 0.18667,
+          "nh": 0.31514,
+          "ax": 0.85,
+          "ay": 0.12
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/boy_demon/part_arm_r.png",
+          "nx": 0.83111,
+          "ny": 0.64764,
+          "nw": 0.14222,
+          "nh": 0.14888,
+          "ax": 0.15,
+          "ay": 0.12
+        },
+        {
+          "name": "torso",
+          "image": "characters/boy_demon/part_torso.png",
+          "nx": 0.36889,
+          "ny": 0.42184,
+          "nw": 0.47556,
+          "nh": 0.39702,
+          "ax": 0.5,
+          "ay": 0.6
+        },
+        {
+          "name": "head",
+          "image": "characters/boy_demon/part_head.png",
+          "nx": 0.02667,
+          "ny": 0.01489,
+          "nw": 0.90667,
+          "nh": 0.44417,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "animal_cat",
@@ -77,7 +449,69 @@
       "image": "characters/animal_cat/base.png",
       "width": 205,
       "height": 242,
-      "aspectRatio": 0.8471
+      "aspectRatio": 0.8471,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/animal_cat/part_leg_l.png",
+          "nx": 0.02927,
+          "ny": 0.7686,
+          "nw": 0.46829,
+          "nh": 0.20661,
+          "ax": 0.6,
+          "ay": 0.05
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/animal_cat/part_leg_r.png",
+          "nx": 0.49756,
+          "ny": 0.7686,
+          "nw": 0.33659,
+          "nh": 0.20248,
+          "ax": 0.4,
+          "ay": 0.05
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/animal_cat/part_arm_l.png",
+          "nx": 0.02927,
+          "ny": 0.55785,
+          "nw": 0.21951,
+          "nh": 0.24793,
+          "ax": 0.85,
+          "ay": 0.15
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/animal_cat/part_arm_r.png",
+          "nx": 0.75122,
+          "ny": 0.55785,
+          "nw": 0.07805,
+          "nh": 0.24793,
+          "ax": 0.15,
+          "ay": 0.15
+        },
+        {
+          "name": "torso",
+          "image": "characters/animal_cat/part_torso.png",
+          "nx": 0.21463,
+          "ny": 0.53719,
+          "nw": 0.57073,
+          "nh": 0.28926,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/animal_cat/part_head.png",
+          "nx": 0.02927,
+          "ny": 0.02479,
+          "nw": 0.94146,
+          "nh": 0.57438,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "animal_dog",
@@ -86,7 +520,69 @@
       "image": "characters/animal_dog/base.png",
       "width": 216,
       "height": 257,
-      "aspectRatio": 0.8405
+      "aspectRatio": 0.8405,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/animal_dog/part_leg_l.png",
+          "nx": 0.02778,
+          "ny": 0.77043,
+          "nw": 0.47222,
+          "nh": 0.20623,
+          "ax": 0.6,
+          "ay": 0.05
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/animal_dog/part_leg_r.png",
+          "nx": 0.5,
+          "ny": 0.77043,
+          "nw": 0.375,
+          "nh": 0.19844,
+          "ax": 0.4,
+          "ay": 0.05
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/animal_dog/part_arm_l.png",
+          "nx": 0.02778,
+          "ny": 0.61479,
+          "nw": 0.22222,
+          "nh": 0.19066,
+          "ax": 0.85,
+          "ay": 0.15
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/animal_dog/part_arm_r.png",
+          "nx": 0.75463,
+          "ny": 0.54864,
+          "nw": 0.12037,
+          "nh": 0.25681,
+          "ax": 0.15,
+          "ay": 0.15
+        },
+        {
+          "name": "torso",
+          "image": "characters/animal_dog/part_torso.png",
+          "nx": 0.21759,
+          "ny": 0.52918,
+          "nw": 0.56944,
+          "nh": 0.29572,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/animal_dog/part_head.png",
+          "nx": 0.05556,
+          "ny": 0.02335,
+          "nw": 0.91667,
+          "nh": 0.5642,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "animal_bunny",
@@ -95,7 +591,69 @@
       "image": "characters/animal_bunny/base.png",
       "width": 171,
       "height": 273,
-      "aspectRatio": 0.6264
+      "aspectRatio": 0.6264,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/animal_bunny/part_leg_l.png",
+          "nx": 0.03509,
+          "ny": 0.77289,
+          "nw": 0.46199,
+          "nh": 0.20513,
+          "ax": 0.6,
+          "ay": 0.05
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/animal_bunny/part_leg_r.png",
+          "nx": 0.49708,
+          "ny": 0.77289,
+          "nw": 0.46784,
+          "nh": 0.20513,
+          "ax": 0.4,
+          "ay": 0.05
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/animal_bunny/part_arm_l.png",
+          "nx": 0.03509,
+          "ny": 0.54212,
+          "nw": 0.21053,
+          "nh": 0.26374,
+          "ax": 0.85,
+          "ay": 0.15
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/animal_bunny/part_arm_r.png",
+          "nx": 0.75439,
+          "ny": 0.54212,
+          "nw": 0.21053,
+          "nh": 0.26374,
+          "ax": 0.15,
+          "ay": 0.15
+        },
+        {
+          "name": "torso",
+          "image": "characters/animal_bunny/part_torso.png",
+          "nx": 0.20468,
+          "ny": 0.52381,
+          "nw": 0.59064,
+          "nh": 0.30037,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/animal_bunny/part_head.png",
+          "nx": 0.03509,
+          "ny": 0.02198,
+          "nw": 0.88889,
+          "nh": 0.55678,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "animal_penguin",
@@ -104,7 +662,69 @@
       "image": "characters/animal_penguin/base.png",
       "width": 206,
       "height": 233,
-      "aspectRatio": 0.8841
+      "aspectRatio": 0.8841,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/animal_penguin/part_leg_l.png",
+          "nx": 0.02913,
+          "ny": 0.76824,
+          "nw": 0.47087,
+          "nh": 0.20601,
+          "ax": 0.6,
+          "ay": 0.05
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/animal_penguin/part_leg_r.png",
+          "nx": 0.5,
+          "ny": 0.76824,
+          "nw": 0.38835,
+          "nh": 0.19313,
+          "ax": 0.4,
+          "ay": 0.05
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/animal_penguin/part_arm_l.png",
+          "nx": 0.02913,
+          "ny": 0.49785,
+          "nw": 0.21845,
+          "nh": 0.30901,
+          "ax": 0.85,
+          "ay": 0.15
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/animal_penguin/part_arm_r.png",
+          "nx": 0.75243,
+          "ny": 0.49785,
+          "nw": 0.21845,
+          "nh": 0.30901,
+          "ax": 0.15,
+          "ay": 0.15
+        },
+        {
+          "name": "torso",
+          "image": "characters/animal_penguin/part_torso.png",
+          "nx": 0.21359,
+          "ny": 0.47639,
+          "nw": 0.57282,
+          "nh": 0.35193,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/animal_penguin/part_head.png",
+          "nx": 0.10194,
+          "ny": 0.02575,
+          "nw": 0.78641,
+          "nh": 0.51502,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "animal_fox",
@@ -113,7 +733,69 @@
       "image": "characters/animal_fox/base.png",
       "width": 217,
       "height": 248,
-      "aspectRatio": 0.875
+      "aspectRatio": 0.875,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/animal_fox/part_leg_l.png",
+          "nx": 0.16129,
+          "ny": 0.77016,
+          "nw": 0.33641,
+          "nh": 0.20565,
+          "ax": 0.6,
+          "ay": 0.05
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/animal_fox/part_leg_r.png",
+          "nx": 0.4977,
+          "ny": 0.77016,
+          "nw": 0.5023,
+          "nh": 0.18548,
+          "ax": 0.4,
+          "ay": 0.05
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/animal_fox/part_arm_l.png",
+          "nx": 0.1659,
+          "ny": 0.56855,
+          "nw": 0.08295,
+          "nh": 0.2379,
+          "ax": 0.85,
+          "ay": 0.15
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/animal_fox/part_arm_r.png",
+          "nx": 0.75115,
+          "ny": 0.56855,
+          "nw": 0.24885,
+          "nh": 0.2379,
+          "ax": 0.15,
+          "ay": 0.15
+        },
+        {
+          "name": "torso",
+          "image": "characters/animal_fox/part_torso.png",
+          "nx": 0.21659,
+          "ny": 0.54839,
+          "nw": 0.56682,
+          "nh": 0.27823,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/animal_fox/part_head.png",
+          "nx": 0.02765,
+          "ny": 0.02419,
+          "nw": 0.97235,
+          "nh": 0.58468,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "animal_panda",
@@ -122,7 +804,69 @@
       "image": "characters/animal_panda/base.png",
       "width": 232,
       "height": 240,
-      "aspectRatio": 0.9667
+      "aspectRatio": 0.9667,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/animal_panda/part_leg_l.png",
+          "nx": 0.25862,
+          "ny": 0.77083,
+          "nw": 0.24138,
+          "nh": 0.20417,
+          "ax": 0.6,
+          "ay": 0.05
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/animal_panda/part_leg_r.png",
+          "nx": 0.5,
+          "ny": 0.77083,
+          "nw": 0.46983,
+          "nh": 0.20417,
+          "ax": 0.4,
+          "ay": 0.05
+        },
+        {
+          "name": "arm_l",
+          "image": "characters/animal_panda/part_arm_l.png",
+          "nx": 0.0,
+          "ny": 0.60417,
+          "nw": 0.01293,
+          "nh": 0.1625,
+          "ax": 0.85,
+          "ay": 0.15
+        },
+        {
+          "name": "arm_r",
+          "image": "characters/animal_panda/part_arm_r.png",
+          "nx": 0.75431,
+          "ny": 0.52917,
+          "nw": 0.21552,
+          "nh": 0.27917,
+          "ax": 0.15,
+          "ay": 0.15
+        },
+        {
+          "name": "torso",
+          "image": "characters/animal_panda/part_torso.png",
+          "nx": 0.30172,
+          "ny": 0.50833,
+          "nw": 0.48276,
+          "nh": 0.32083,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/animal_panda/part_head.png",
+          "nx": 0.27155,
+          "ny": 0.025,
+          "nw": 0.70259,
+          "nh": 0.54583,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_black_bow",
@@ -131,7 +875,69 @@
       "image": "characters/girl_black_bow/base.png",
       "width": 230,
       "height": 426,
-      "aspectRatio": 0.5399
+      "aspectRatio": 0.5399,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_black_bow/part_leg_l.png",
+          "nx": 0.12609,
+          "ny": 0.70188,
+          "nw": 0.44348,
+          "nh": 0.29577,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_black_bow/part_leg_r.png",
+          "nx": 0.56957,
+          "ny": 0.70188,
+          "nw": 0.38696,
+          "nh": 0.29577,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_black_bow/part_side_l.png",
+          "nx": 0.04348,
+          "ny": 0.42723,
+          "nw": 0.22174,
+          "nh": 0.30751,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_black_bow/part_side_r.png",
+          "nx": 0.76522,
+          "ny": 0.42723,
+          "nw": 0.22174,
+          "nh": 0.30751,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_black_bow/part_torso.png",
+          "nx": 0.23478,
+          "ny": 0.42723,
+          "nw": 0.56087,
+          "nh": 0.30751,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_black_bow/part_head.png",
+          "nx": 0.02609,
+          "ny": 0.01408,
+          "nw": 0.97391,
+          "nh": 0.44836,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_white_cat",
@@ -140,7 +946,69 @@
       "image": "characters/girl_white_cat/base.png",
       "width": 232,
       "height": 427,
-      "aspectRatio": 0.5433
+      "aspectRatio": 0.5433,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_white_cat/part_leg_l.png",
+          "nx": 0.05603,
+          "ny": 0.74005,
+          "nw": 0.37931,
+          "nh": 0.24122,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_white_cat/part_leg_r.png",
+          "nx": 0.43534,
+          "ny": 0.74005,
+          "nw": 0.48707,
+          "nh": 0.25761,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_white_cat/part_side_l.png",
+          "nx": 0.02586,
+          "ny": 0.42857,
+          "nw": 0.22414,
+          "nh": 0.34426,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_white_cat/part_side_r.png",
+          "nx": 0.74569,
+          "ny": 0.42857,
+          "nw": 0.22414,
+          "nh": 0.34426,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_white_cat/part_torso.png",
+          "nx": 0.21983,
+          "ny": 0.42857,
+          "nw": 0.55603,
+          "nh": 0.34426,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_white_cat/part_head.png",
+          "nx": 0.08621,
+          "ny": 0.01405,
+          "nw": 0.88793,
+          "nh": 0.44965,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_brown_wolf",
@@ -149,7 +1017,69 @@
       "image": "characters/girl_brown_wolf/base.png",
       "width": 227,
       "height": 421,
-      "aspectRatio": 0.5392
+      "aspectRatio": 0.5392,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_brown_wolf/part_leg_l.png",
+          "nx": 0.03084,
+          "ny": 0.76485,
+          "nw": 0.55947,
+          "nh": 0.23278,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_brown_wolf/part_leg_r.png",
+          "nx": 0.59031,
+          "ny": 0.76485,
+          "nw": 0.29515,
+          "nh": 0.22803,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_brown_wolf/part_side_l.png",
+          "nx": 0.02643,
+          "ny": 0.42755,
+          "nw": 0.24229,
+          "nh": 0.37055,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_brown_wolf/part_side_r.png",
+          "nx": 0.7533,
+          "ny": 0.42755,
+          "nw": 0.22026,
+          "nh": 0.37055,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_brown_wolf/part_torso.png",
+          "nx": 0.23789,
+          "ny": 0.42755,
+          "nw": 0.54626,
+          "nh": 0.37055,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_brown_wolf/part_head.png",
+          "nx": 0.05727,
+          "ny": 0.01425,
+          "nw": 0.91189,
+          "nh": 0.44893,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_headphones",
@@ -158,7 +1088,69 @@
       "image": "characters/girl_headphones/base.png",
       "width": 230,
       "height": 417,
-      "aspectRatio": 0.5516
+      "aspectRatio": 0.5516,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_headphones/part_leg_l.png",
+          "nx": 0.07391,
+          "ny": 0.72422,
+          "nw": 0.51739,
+          "nh": 0.27338,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_headphones/part_leg_r.png",
+          "nx": 0.5913,
+          "ny": 0.72422,
+          "nw": 0.28261,
+          "nh": 0.27338,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_headphones/part_side_l.png",
+          "nx": 0.02609,
+          "ny": 0.42686,
+          "nw": 0.22609,
+          "nh": 0.32374,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_headphones/part_side_r.png",
+          "nx": 0.74783,
+          "ny": 0.42686,
+          "nw": 0.22609,
+          "nh": 0.31655,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_headphones/part_torso.png",
+          "nx": 0.22174,
+          "ny": 0.42686,
+          "nw": 0.55652,
+          "nh": 0.33094,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_headphones/part_head.png",
+          "nx": 0.06957,
+          "ny": 0.01439,
+          "nw": 0.87826,
+          "nh": 0.44844,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_pink_cat",
@@ -167,7 +1159,69 @@
       "image": "characters/girl_pink_cat/base.png",
       "width": 242,
       "height": 428,
-      "aspectRatio": 0.5654
+      "aspectRatio": 0.5654,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_pink_cat/part_leg_l.png",
+          "nx": 0.05785,
+          "ny": 0.70327,
+          "nw": 0.44215,
+          "nh": 0.29673,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_pink_cat/part_leg_r.png",
+          "nx": 0.5,
+          "ny": 0.70327,
+          "nw": 0.41736,
+          "nh": 0.29673,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_pink_cat/part_side_l.png",
+          "nx": 0.02893,
+          "ny": 0.42757,
+          "nw": 0.21901,
+          "nh": 0.30841,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_pink_cat/part_side_r.png",
+          "nx": 0.7314,
+          "ny": 0.42757,
+          "nw": 0.2562,
+          "nh": 0.30841,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_pink_cat/part_torso.png",
+          "nx": 0.21901,
+          "ny": 0.42757,
+          "nw": 0.54132,
+          "nh": 0.30841,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_pink_cat/part_head.png",
+          "nx": 0.02479,
+          "ny": 0.01402,
+          "nw": 0.97521,
+          "nh": 0.4486,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_goth_cross",
@@ -176,7 +1230,69 @@
       "image": "characters/girl_goth_cross/base.png",
       "width": 239,
       "height": 415,
-      "aspectRatio": 0.5759
+      "aspectRatio": 0.5759,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_goth_cross/part_leg_l.png",
+          "nx": 0.17573,
+          "ny": 0.7012,
+          "nw": 0.35146,
+          "nh": 0.2988,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_goth_cross/part_leg_r.png",
+          "nx": 0.5272,
+          "ny": 0.7012,
+          "nw": 0.3431,
+          "nh": 0.2988,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_goth_cross/part_side_l.png",
+          "nx": 0.12552,
+          "ny": 0.42651,
+          "nw": 0.20084,
+          "nh": 0.30843,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_goth_cross/part_side_r.png",
+          "nx": 0.77406,
+          "ny": 0.42651,
+          "nw": 0.20084,
+          "nh": 0.3012,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_goth_cross/part_torso.png",
+          "nx": 0.29707,
+          "ny": 0.42651,
+          "nw": 0.50628,
+          "nh": 0.30843,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_goth_cross/part_head.png",
+          "nx": 0.0,
+          "ny": 0.01446,
+          "nw": 0.96653,
+          "nh": 0.44819,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_white_sweater",
@@ -185,7 +1301,69 @@
       "image": "characters/girl_white_sweater/base.png",
       "width": 233,
       "height": 412,
-      "aspectRatio": 0.5655
+      "aspectRatio": 0.5655,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_white_sweater/part_leg_l.png",
+          "nx": 0.103,
+          "ny": 0.70631,
+          "nw": 0.46781,
+          "nh": 0.27184,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_white_sweater/part_leg_r.png",
+          "nx": 0.57082,
+          "ny": 0.70631,
+          "nw": 0.3133,
+          "nh": 0.27913,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_white_sweater/part_side_l.png",
+          "nx": 0.02575,
+          "ny": 0.42718,
+          "nw": 0.21459,
+          "nh": 0.31311,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_white_sweater/part_side_r.png",
+          "nx": 0.71245,
+          "ny": 0.42718,
+          "nw": 0.25751,
+          "nh": 0.31311,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_white_sweater/part_torso.png",
+          "nx": 0.2103,
+          "ny": 0.42718,
+          "nw": 0.53219,
+          "nh": 0.31311,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_white_sweater/part_head.png",
+          "nx": 0.09013,
+          "ny": 0.01456,
+          "nw": 0.90129,
+          "nh": 0.44903,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_blonde_headphones",
@@ -194,7 +1372,69 @@
       "image": "characters/girl_blonde_headphones/base.png",
       "width": 239,
       "height": 418,
-      "aspectRatio": 0.5718
+      "aspectRatio": 0.5718,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_blonde_headphones/part_leg_l.png",
+          "nx": 0.05439,
+          "ny": 0.73684,
+          "nw": 0.41841,
+          "nh": 0.2488,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_blonde_headphones/part_leg_r.png",
+          "nx": 0.4728,
+          "ny": 0.73684,
+          "nw": 0.47699,
+          "nh": 0.2488,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_blonde_headphones/part_side_l.png",
+          "nx": 0.0251,
+          "ny": 0.42823,
+          "nw": 0.23013,
+          "nh": 0.34211,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_blonde_headphones/part_side_r.png",
+          "nx": 0.76987,
+          "ny": 0.42823,
+          "nw": 0.23013,
+          "nh": 0.34211,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_blonde_headphones/part_torso.png",
+          "nx": 0.22594,
+          "ny": 0.42823,
+          "nw": 0.57322,
+          "nh": 0.34211,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_blonde_headphones/part_head.png",
+          "nx": 0.10042,
+          "ny": 0.01435,
+          "nw": 0.86611,
+          "nh": 0.44976,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_black_bunny",
@@ -203,7 +1443,69 @@
       "image": "characters/girl_black_bunny/base.png",
       "width": 257,
       "height": 433,
-      "aspectRatio": 0.5935
+      "aspectRatio": 0.5935,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_black_bunny/part_leg_l.png",
+          "nx": 0.22957,
+          "ny": 0.77829,
+          "nw": 0.22957,
+          "nh": 0.19861,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_black_bunny/part_leg_r.png",
+          "nx": 0.45914,
+          "ny": 0.77829,
+          "nw": 0.48249,
+          "nh": 0.20785,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_black_bunny/part_side_l.png",
+          "nx": 0.0,
+          "ny": 0.42725,
+          "nw": 0.22957,
+          "nh": 0.34873,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_black_bunny/part_side_r.png",
+          "nx": 0.73152,
+          "ny": 0.42725,
+          "nw": 0.25292,
+          "nh": 0.38337,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_black_bunny/part_torso.png",
+          "nx": 0.20233,
+          "ny": 0.42725,
+          "nw": 0.55642,
+          "nh": 0.38337,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_black_bunny/part_head.png",
+          "nx": 0.19066,
+          "ny": 0.01386,
+          "nw": 0.80934,
+          "nh": 0.44804,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_silver_bow",
@@ -212,7 +1514,69 @@
       "image": "characters/girl_silver_bow/base.png",
       "width": 243,
       "height": 404,
-      "aspectRatio": 0.6015
+      "aspectRatio": 0.6015,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_silver_bow/part_leg_l.png",
+          "nx": 0.18107,
+          "ny": 0.7302,
+          "nw": 0.35802,
+          "nh": 0.25495,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_silver_bow/part_leg_r.png",
+          "nx": 0.53909,
+          "ny": 0.7302,
+          "nw": 0.45679,
+          "nh": 0.25495,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_silver_bow/part_side_l.png",
+          "nx": 0.07407,
+          "ny": 0.42574,
+          "nw": 0.27572,
+          "nh": 0.33911,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_silver_bow/part_side_r.png",
+          "nx": 0.79835,
+          "ny": 0.42574,
+          "nw": 0.20165,
+          "nh": 0.33911,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_silver_bow/part_torso.png",
+          "nx": 0.32099,
+          "ny": 0.42574,
+          "nw": 0.50617,
+          "nh": 0.33911,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_silver_bow/part_head.png",
+          "nx": 0.0,
+          "ny": 0.01485,
+          "nw": 0.94239,
+          "nh": 0.44802,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_brown_jeans",
@@ -221,7 +1585,69 @@
       "image": "characters/girl_brown_jeans/base.png",
       "width": 252,
       "height": 415,
-      "aspectRatio": 0.6072
+      "aspectRatio": 0.6072,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_brown_jeans/part_leg_l.png",
+          "nx": 0.2381,
+          "ny": 0.7012,
+          "nw": 0.20238,
+          "nh": 0.28193,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_brown_jeans/part_leg_r.png",
+          "nx": 0.44048,
+          "ny": 0.7012,
+          "nw": 0.45635,
+          "nh": 0.28434,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_brown_jeans/part_side_l.png",
+          "nx": 0.00397,
+          "ny": 0.43133,
+          "nw": 0.23016,
+          "nh": 0.25301,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_brown_jeans/part_side_r.png",
+          "nx": 0.74603,
+          "ny": 0.42651,
+          "nw": 0.23016,
+          "nh": 0.30843,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_brown_jeans/part_torso.png",
+          "nx": 0.20635,
+          "ny": 0.42651,
+          "nw": 0.56746,
+          "nh": 0.30843,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_brown_jeans/part_head.png",
+          "nx": 0.16667,
+          "ny": 0.01446,
+          "nw": 0.78175,
+          "nh": 0.44819,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     },
     {
       "id": "girl_white_bunny_pink",
@@ -230,7 +1656,69 @@
       "image": "characters/girl_white_bunny_pink/base.png",
       "width": 236,
       "height": 430,
-      "aspectRatio": 0.5488
+      "aspectRatio": 0.5488,
+      "parts": [
+        {
+          "name": "leg_l",
+          "image": "characters/girl_white_bunny_pink/part_leg_l.png",
+          "nx": 0.08475,
+          "ny": 0.70233,
+          "nw": 0.41525,
+          "nh": 0.2814,
+          "ax": 0.55,
+          "ay": 0.08
+        },
+        {
+          "name": "leg_r",
+          "image": "characters/girl_white_bunny_pink/part_leg_r.png",
+          "nx": 0.5,
+          "ny": 0.70233,
+          "nw": 0.44068,
+          "nh": 0.28372,
+          "ax": 0.45,
+          "ay": 0.08
+        },
+        {
+          "name": "side_l",
+          "image": "characters/girl_white_bunny_pink/part_side_l.png",
+          "nx": 0.02542,
+          "ny": 0.42791,
+          "nw": 0.22458,
+          "nh": 0.30698,
+          "ax": 0.85,
+          "ay": 0.1
+        },
+        {
+          "name": "side_r",
+          "image": "characters/girl_white_bunny_pink/part_side_r.png",
+          "nx": 0.72881,
+          "ny": 0.42791,
+          "nw": 0.24576,
+          "nh": 0.30698,
+          "ax": 0.15,
+          "ay": 0.1
+        },
+        {
+          "name": "torso",
+          "image": "characters/girl_white_bunny_pink/part_torso.png",
+          "nx": 0.22034,
+          "ny": 0.42791,
+          "nw": 0.53814,
+          "nh": 0.30698,
+          "ax": 0.5,
+          "ay": 0.55
+        },
+        {
+          "name": "head",
+          "image": "characters/girl_white_bunny_pink/part_head.png",
+          "nx": 0.02966,
+          "ny": 0.01395,
+          "nw": 0.94492,
+          "nh": 0.44884,
+          "ax": 0.5,
+          "ay": 0.9
+        }
+      ]
     }
   ]
 }
