@@ -65,6 +65,10 @@ function busy(list) {
  return !v.isHidden() && v.alpha() > 0.01 && (b[2] > 135 || b[3] > 45);
  });
 }
+function opened(view) {
+ const b = view.bounds();
+ return b[3] > 50 || b[2] > 280;
+}
 
 function apply(restart) {
  const [name, list] = islands();
@@ -93,8 +97,9 @@ function apply(restart) {
  }
  box.setAlpha_(Number(pref("opacity")) / 100);
  sync(view);
+ box.setHidden_(opened(view));
  flow([...box.subviews()][0].layer());
- view.bringSubviewToFront_(box);
+ if (!opened(view)) view.bringSubviewToFront_(box);
  }
  return name;
 }
@@ -106,9 +111,11 @@ for (const cn of NAMES) {
  orig();
  if (!on) return;
  sync(self);
+ const box = self.viewWithTag_(TAG);
+ if (box) box.setHidden_(opened(self));
  const window = self.window();
  const pill = window && window.viewWithTag_(TAG + 1);
- if (pill && busy([self])) pill.setHidden_(true);
+ if (pill && (busy([self]) || opened(self))) pill.setHidden_(true);
  });
 }
 
