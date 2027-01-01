@@ -1,10 +1,9 @@
-// Qennnt Windows 1.8 for 34306/jinsb (iOS 27)
+// Qennnt Windows 1.5 for 34306/jinsb (iOS 27)
 // Hold an app card in the switcher to open that app in a small live window.
 
 const TAG = 0x51574E;
 const BAR_H = 36;
 const GRIP = 28;
-const WIN_LEVEL = 1000000;
 const DOWN = "updateUserActivityState:";
 const HOLD = "buildMenuWithBuilder:";
 const windows = {};
@@ -427,114 +426,23 @@ function layoutItem(item) {
   item.content.setHidden_(item.minimized ? 1 : 0);
   if (item.minimized) return;
   const cw = w, ch = Math.max(1, h - BAR_H);
-  fitContent(item, cw, ch);
-}
-function fitContent(item, cw, ch) {
-  if (!item.content) return;
-  if (!item.live) {
+  if (item.reflow) {
+    item.content.setTransform_([1, 0, 0, 1, 0, 0]);
     item.content.setFrame_([0, BAR_H, cw, ch]);
-    try { item.content.setContentMode_(0); } catch (e) {}
-    try { item.content.setClipsToBounds_(1); } catch (e) {}
-    return;
-  }
-  const sz = screenSize();
-  const sx = cw / sz[0], sy = ch / sz[1];
-  item.content.setBounds_([0, 0, sz[0], sz[1]]);
-  item.content.setCenter_([cw / 2, BAR_H + ch / 2]);
-  try {
-    item.content.setTransform_([sx, 0, 0, sy, 0, 0]);
-  } catch (e) {
-    item.content.setFrame_([0, BAR_H, cw, ch]);
-  }
-  if (item.sceneVC) {
-    attempt("scene size", () => {
-      if (has(item.sceneVC, "setContentReferenceSize:withContentOrientation:andContainerOrientation:")) {
-        item.sceneVC.setContentReferenceSize_withContentOrientation_andContainerOrientation_(sz, 1, 1);
-      }
+    setSceneLive(item.scene, true, [cw, ch]);
+  } else {
+    const sz = screenSize();
+    const sx = cw / sz[0], sy = ch / sz[1];
+    item.content.setBounds_([0, 0, sz[0], sz[1]]);
+    item.content.setCenter_([cw / 2, BAR_H + ch / 2]);
+    attempt("scale", () => item.content.setTransform_([sx, 0, 0, sy, 0, 0]), () => {
+      item.content.setFrame_([0, BAR_H, cw, ch]);
     });
   }
 }
 function bringFront(item) {
-  try { item.win.setWindowLevel_(WIN_LEVEL + Object.keys(windows).length); } catch (e) {}
-  try { item.win.setHidden_(0); } catch (e) {}
-}
-function ourWindow(win) {
-  try { return !!(win && Number(win.tag()) === TAG); } catch (e) { return false; }
-}
-function sceneHandleFor(scene) {
-  const mgr = sceneManager();
-  if (!mgr || !scene || !has(mgr, "existingSceneHandleForScene:")) return null;
-  return attempt("sceneHandle", () => mgr.existingSceneHandleForScene_(scene), null);
-}
-function paintSceneView(view, size) {
-  if (!view) return;
-  try { view.setFrame_([0, 0, size[0], size[1]]); } catch (e) {}
-  try { if (has(view, "setActive:")) view.setActive_(1); } catch (e) {}
-  try { if (has(view, "setVisible:")) view.setVisible_(1); } catch (e) {}
-  try { if (has(view, "setOcclusionState:inSteadyState:")) view.setOcclusionState_inSteadyState_(0, 1); } catch (e) {}
-  try { if (has(view, "_updateReferenceSize:andOrientation:")) view._updateReferenceSize_andOrientation_(size, 1); } catch (e) {}
-  try { if (has(view, "setDisplayMode:animationFactory:completion:")) view.setDisplayMode_animationFactory_completion_(4, null, null); } catch (e) {}
-  try { if (has(view, "_refresh")) view._refresh(); } catch (e) {}
-}
-function sceneViewFor(scene, size) {
-  const handle = sceneHandleFor(scene);
-  if (!handle || !has(handle, "newSceneViewController")) return null;
-  const vc = attempt("sceneVC", () => handle.newSceneViewController(), null);
-  if (!vc) return null;
-  attempt("sceneVC setup", () => {
-    if (has(vc, "setContentReferenceSize:withContentOrientation:andContainerOrientation:")) {
-      vc.setContentReferenceSize_withContentOrientation_andContainerOrientation_(size, 1, 1);
-    }
-    if (has(vc, "setSceneResizesHostedContext:")) vc.setSceneResizesHostedContext_(1);
-    if (has(vc, "setDisplayMode:animationFactory:completion:")) vc.setDisplayMode_animationFactory_completion_(4, null, null);
-  });
-  const view = attempt("sceneVC view", () => vc.view(), null);
-  if (!view) return null;
-  paintSceneView(view, size);
-  const inner = attempt("scene inner", () => has(vc, "_sceneView") ? vc._sceneView() : null, null);
-  if (inner && inner !== view) paintSceneView(inner, size);
-  say("host", "sceneView");
-  return { vc, view };
-}
-function markExternal(scene, on) {
-  const mgr = sceneManager();
-  const handle = sceneHandleFor(scene);
-  if (!mgr || !handle) return;
-  const sel = on ? "_addReportedForegroundExternalApplicationSceneHandle:" : "_removeReportedForegroundExternalApplicationSceneHandle:";
-  try { if (has(mgr, sel)) mgr.call(sel, handle); } catch (e) { say("external", e); }
-  for (const key of ["_externalApplicationSceneHandles", "_externalForegroundApplicationSceneHandles"]) {
-    const set = kvc(mgr, key);
-    if (!set) continue;
-    try {
-      if (on && typeof set.addObject_ === "function") set.addObject_(handle);
-      if (!on && typeof set.removeObject_ === "function") set.removeObject_(handle);
-    } catch (e) {}
-  }
-}
-function deferKeyboard(item) {
-  try {
-    const scene = item.scene;
-    const ext = cls("_UISceneEventDeferringExtension");
-    const hostCls = cls("_UISceneEventDeferringHostComponent");
-    if (!scene || !ext || !hostCls || !item.rootVC) return;
-    if (has(scene, "conformsToExtension:") && !scene.conformsToExtension_(ext) && has(scene, "addExtension:")) scene.addExtension_(ext);
-    if (!has(scene, "componentForExtension:ofClass:")) return;
-    const component = scene.componentForExtension_ofClass_(ext, hostCls);
-    if (!component) return;
-    component.setValue_forKey_(item.rootVC, "_firstResponderTrackingSelectionPath");
-    if (has(component, "sceneDidActivate:")) component.sceneDidActivate_(scene);
-    say("keyboard", item.bid);
-  } catch (e) { say("keyboard", e); }
-}
-function attachKeyboard(item) {
-  if (!item || !item.scene || item.keyboard) return;
-  markExternal(item.scene, true);
-  deferKeyboard(item);
-  item.keyboard = true;
-}
-function detachKeyboard(item) {
-  if (!item || !item.scene) return;
-  markExternal(item.scene, false);
+  try { item.win.setWindowLevel_(1200 + Object.keys(windows).length); } catch (e) {}
+  try { item.win.makeKeyAndVisible(); } catch (e) { item.win.setHidden_(0); }
 }
 function makeDot(parent, bid, rgb, tag) {
   const v = cls("UIView").alloc().initWithFrame_([0, 0, 14, 14]);
@@ -576,17 +484,9 @@ function retryHost(bid, left) {
   if (!item || item.live || left <= 0) return;
   if (!item.scene) item.scene = sceneFor(bid);
   if (item.scene) setSceneLive(item.scene, true, screenSize());
-  const hosted = item.scene ? sceneViewFor(item.scene, screenSize()) : null;
-  const content = hosted ? hosted.view : hostViewFor(item.scene, bid);
+  const content = hostViewFor(item.scene, bid);
   if (!content && !item.scene) say("retry no scene", bid);
-  if (content) {
-    if (hosted) item.sceneVC = hosted.vc;
-    attachContent(item, content);
-    item.live = true;
-    try { attachKeyboard(item); } catch (e) { say("keyboard", e); }
-    say("host ready", bid);
-    return;
-  }
+  if (content) { attachContent(item, content); item.live = true; say("host ready", bid); return; }
   after(0.25, () => retryHost(bid, left - 1));
 }
 function snapshotCard(view) {
@@ -621,12 +521,14 @@ function openWindow(bid, fromSwitcher, knownScene, card) {
   const scene = unwrapScene(knownScene) || sceneFor(bid);
   if (!scene) say("no scene for", bid);
   else say("scene", bid, sceneIdOf(scene) || "yes");
-  const size = winSize();
-  let content = snapshotCard(card);
-  let live = false;
+  if (scene) setSceneLive(scene, true, screenSize());
+  let content = scene ? hostViewFor(scene, bid) : hostViewFor(null, bid);
+  let live = !!content;
+  if (!content) content = snapshotCard(card);
   if (!content) say("no host view yet", bid);
-  else say("card snapshot", bid);
+  else if (!live) say("card snapshot", bid);
 
+  const size = winSize();
   const saved = loadPos(bid);
   const n = Object.keys(windows).length;
   const pos = clampPos(saved ? saved[0] : 16 + n * 18, saved ? saved[1] : 96 + n * 22, size[0], size[1]);
@@ -634,8 +536,7 @@ function openWindow(bid, fromSwitcher, knownScene, card) {
   const empty = cls("UIWindow").alloc();
   const win = uiScene ? empty.initWithWindowScene_(uiScene) : empty.initWithFrame_([pos[0], pos[1], size[0], size[1]]);
   win.setFrame_([pos[0], pos[1], size[0], size[1]]);
-  win.setTag_(TAG);
-  win.setWindowLevel_(WIN_LEVEL);
+  win.setWindowLevel_(1000000);
   win.setBackgroundColor_(cls("UIColor").clearColor());
   win.setOpaque_(0);
   win.setClipsToBounds_(0);
@@ -694,25 +595,26 @@ function openWindow(bid, fromSwitcher, knownScene, card) {
   const settings = scene ? mutableSettings(scene) : null;
   const reflow = !!(settings && has(settings, "setFrame:"));
   const item = {
-    bid, scene, content, win, root, rootVC, bar, title, close, min, full, grip,
-    sceneVC: null,
+    bid, scene, content, win, root, bar, title, close, min, full, grip,
     x: pos[0], y: pos[1], w: size[0], h: size[1], minimized: false, reflow, live
   };
   windows[bid] = item;
+  if (scene) setSceneLive(scene, true, reflow ? [size[0], size[1] - BAR_H] : screenSize());
   layoutItem(item);
   win.setHidden_(0);
-  say("window", bid, content ? "shown" : "waiting");
-  after(0.05, () => retryHost(bid, 12));
+  try { win.makeKeyAndVisible(); } catch (e) {}
+  if (!live) after(0.15, () => retryHost(bid, 12));
   if (fromSwitcher) after(0.35, dismissSwitcher);
   else goHome();
+  say("window", bid, content ? (reflow ? "reflow" : "scale") : "waiting");
   return true;
 }
 
 function closeWindow(bid, kill) {
   const item = windows[bid];
   if (!item) return;
-  detachKeyboard(item);
   try { item.win.setHidden_(1); } catch (e) {}
+  try { item.win.setRootViewController_(null); } catch (e) {}
   setSceneLive(item.scene, false);
   delete windows[bid];
   if (kill) killApp(bid);
@@ -893,17 +795,14 @@ function keepAlive() {
   for (const bid of Object.keys(windows)) {
     const item = windows[bid];
     if (!item.live) retryHost(bid, 1);
-    setSceneLive(item.scene, true, null);
-    if (item.live && !item.keyboard) attachKeyboard(item);
+    const size = item.reflow && !item.minimized ? [item.w, Math.max(1, item.h - BAR_H)] : screenSize();
+    setSceneLive(item.scene, true, size);
   }
 }
 
 function setupHooks() {
   if (hooked) return;
-  hook("UIWindow", "sendEvent:", (self, orig, event) => {
-    try { watchSwitcherTouch(self, event); } catch (e) { say("touch watch", e); }
-    orig();
-  });
+  hooked = true;
   hook("UIView", DOWN, (self, orig, sender) => {
     try {
       const bid = bidOf(self);
@@ -925,14 +824,10 @@ function setupHooks() {
     orig();
   };
   hook("UIView", HOLD, onHold);
-  const keepKeyboard = (self, orig, window) => {
-    if (ourWindow(window)) return 0;
-    return orig();
-  };
-  try {
-    if (cls("SBKeyboardFocusCoordinator")) hook("SBKeyboardFocusCoordinator", "shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:", keepKeyboard);
-    if (cls("SpringBoard")) hook("SpringBoard", "_systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:", keepKeyboard);
-  } catch (e) { say("keyboard hook", e); }
+  hook("UIWindow", "sendEvent:", (self, orig, event) => {
+    try { watchSwitcherTouch(self, event); } catch (e) { say("touch watch", e); }
+    orig();
+  });
   for (const name of SWITCHER) {
     if (!cls(name)) continue;
     hook(name, HOLD, onHold);
@@ -944,7 +839,6 @@ function setupHooks() {
       return view;
     });
   }
-  hooked = true;
 }
 
 function startTimers() {
@@ -960,7 +854,7 @@ function start() {
   setupHooks();
   startTimers();
   scanGestures();
-  say("1.8 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
+  say("1.5 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class", cls("MWSceneHelper") ? "milkyway" : "no milkyway");
 }
 
 onSwitch((on) => {
