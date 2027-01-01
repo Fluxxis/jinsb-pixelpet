@@ -372,6 +372,13 @@ function killApp(bid) {
   });
 }
 function openApp(bid) {
+  try {
+    const sb = cls("UIApplication").sharedApplication();
+    if (has(sb, "launchApplicationWithIdentifier:suspended:")) {
+      sb.launchApplicationWithIdentifier_suspended_(bid, 0);
+      return;
+    }
+  } catch (e) { say("launch", e); }
   attempt("open", () => {
     const ws = cls("LSApplicationWorkspace").defaultWorkspace();
     if (ws && has(ws, "openApplicationWithBundleID:")) ws.openApplicationWithBundleID_(bid);
@@ -610,19 +617,29 @@ function openWindow(bid, fromSwitcher, knownScene, card) {
   return true;
 }
 
+function hideWindow(item) {
+  try { if (item.content) item.content.removeFromSuperview(); } catch (e) {}
+  try { item.win.setHidden_(1); } catch (e) {}
+}
 function closeWindow(bid, kill) {
   const item = windows[bid];
   if (!item) return;
-  try { item.win.setHidden_(1); } catch (e) {}
-  try { item.win.setRootViewController_(null); } catch (e) {}
-  setSceneLive(item.scene, false);
+  hideWindow(item);
   delete windows[bid];
-  if (kill) killApp(bid);
+  if (kill) {
+    setSceneLive(item.scene, false);
+    killApp(bid);
+  }
   say("closed", bid);
 }
 function expandWindow(bid) {
-  closeWindow(bid, false);
-  openApp(bid);
+  const item = windows[bid];
+  if (!item) return;
+  hideWindow(item);
+  delete windows[bid];
+  setSceneLive(item.scene, true, screenSize());
+  after(0.08, () => openApp(bid));
+  say("expand", bid);
 }
 function minimizeWindow(bid) {
   const item = windows[bid];
@@ -655,10 +672,10 @@ function onTap(sender) {
   if (!item) return;
   const view = sender.view();
   const tag = view ? Number(view.tag()) : 0;
+  if (tag === TAG + 2) { closeWindow(item.bid, true); return; }
+  if (tag === TAG + 4) { expandWindow(item.bid); return; }
   bringFront(item);
-  if (tag === TAG + 2) closeWindow(item.bid, true);
-  else if (tag === TAG + 3) minimizeWindow(item.bid);
-  else if (tag === TAG + 4) expandWindow(item.bid);
+  if (tag === TAG + 3) minimizeWindow(item.bid);
   else if (item.minimized) minimizeWindow(item.bid);
 }
 function bidFromText(text) {

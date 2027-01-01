@@ -51,12 +51,12 @@
   {
    "id": "com.fluxxis.qennntwindows",
    "name": "Qennnt Windows",
-   "version": "1.9",
+   "version": "1.10",
    "author": "qennnt",
    "description": "Open the app switcher, hold an app card, and that app opens in a small floating window.",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.qennntwindows-1.9.json",
-   "sha256": "5f5e46c5d396a2e4a9433be55540fae403750e29b8b1b857267790dd3d1ce669",
+   "file": "packages/com.fluxxis.qennntwindows-1.10.json",
+   "sha256": "dfe5918d77fbd738fe235e40930fa262266b2cdab4cc968477e821d8bb026890",
    "icon": "icons/com.fluxxis.qennntwindows.png"
   }
  ]
