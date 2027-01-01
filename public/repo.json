@@ -6,13 +6,13 @@
   {
    "id": "com.fluxxis.hidenotchbar",
    "name": "Hide Notch Bar",
-   "version": "1.0",
+   "version": "1.1",
    "author": "Fluxxis",
-   "description": "Hides status bar indicators on notch iPhones: clock, signal, Wi-Fi, battery, location, hotspot, call, screen recording and the in-app return banner.",
+   "description": "On notch iPhones, hides left-side activity indicators such as screen recording and streaming, plus top-center plaques like the Telegram call banner. Clock, signal, Wi-Fi and battery stay visible.",
    "section": "Status Bar",
    "only": "bar",
-   "file": "packages/com.fluxxis.hidenotchbar-1.0.json",
-   "sha256": "fdc03ccf2ff481e493baf6c1bd51851c6f28aadefaf3174e05a7c81f9842d671",
+   "file": "packages/com.fluxxis.hidenotchbar-1.1.json",
+   "sha256": "e7515f5bd2632d50000b85f9ef4b5296f072a1efcd8a804c249fe6e3b1add89f",
    "icon": "icons/com.fluxxis.hidenotchbar.png"
   },
   {

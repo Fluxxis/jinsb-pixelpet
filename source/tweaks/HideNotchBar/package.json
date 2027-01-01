@@ -1,27 +1,15 @@
 {
   "id": "com.fluxxis.hidenotchbar",
   "name": "Hide Notch Bar",
-  "version": "1.0",
+  "version": "1.1",
   "author": "Fluxxis",
   "section": "Status Bar",
-  "description": "Hides status bar indicators on notch iPhones: clock, signal, Wi-Fi, battery, location, hotspot, call, screen recording and the in-app return banner.",
+  "description": "On notch iPhones, hides left-side activity indicators such as screen recording and streaming, plus top-center plaques like the Telegram call banner. Clock, signal, Wi-Fi and battery stay visible.",
   "only": "bar",
   "prefs": [
     {
-      "key": "hideAll",
-      "title": "Hide all status bar indicators",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "hideActivity",
-      "title": "Hide call / recording / location pills",
-      "kind": "switch",
-      "default": true
-    },
-    {
       "kind": "note",
-      "title": "Works on iPhones with a notch. Dynamic Island and iPhone Duo are left alone. Turn the tweak off to bring the indicators back."
+      "title": "Does not hide the status bar. Hides recording/streaming pills on the left and top-center banners in apps. Turn the tweak off to bring them back."
     }
   ]
 }
