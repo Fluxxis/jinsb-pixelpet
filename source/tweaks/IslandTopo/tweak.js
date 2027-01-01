@@ -53,7 +53,7 @@ function paintFill(view, restart) {
  let cap = window.viewWithTag_(TAG + 3);
  if (cap && (!on || restart)) { cap.removeFromSuperview(); cap = null; }
  const hex = fillHex();
- const show = on && hex !== 0x000000;
+ const show = on && hex !== 0x000000 && !opened(view);
  if (!show) { if (cap) cap.setHidden_(true); return; }
  if (!cap) {
   cap = cls("UIView").alloc().initWithFrame_([0, 0, 10, 10]);
@@ -66,8 +66,9 @@ function paintFill(view, restart) {
   cap.addSubview_(lines);
   window.addSubview_(cap);
  }
- const f = islandFrame(view);
- const music = busy([view]) || opened(view);
+ let f = islandFrame(view);
+ if (f[2] > 280 || f[3] > 50) { if (cap) cap.setHidden_(true); return; }
+ const music = busy([view]);
  cap.setFrame_(f);
  cap.layer().setCornerRadius_(Math.min(f[2], f[3]) / 2);
  cap.setBackgroundColor_(color(hex));
@@ -75,12 +76,10 @@ function paintFill(view, restart) {
  cap.setHidden_(false);
  const lines = [...cap.subviews()][0];
  if (lines) {
-  lines.setHidden_(music);
-  if (!music) {
-   paintLines(lines, lineHex(hex));
-   lines.setAlpha_(Number(pref("opacity")) / 100);
-   flow(lines.layer());
-  }
+  lines.setHidden_(false);
+  paintLines(lines, lineHex(hex));
+  lines.setAlpha_(Number(pref("opacity")) / 100);
+  flow(lines.layer());
  }
  try { view.setBackgroundColor_(cls("UIColor").clearColor()); } catch (e) {}
  if (music) {
@@ -226,7 +225,7 @@ for (const cn of NAMES) {
 const CURTAINS = ["_SBSystemApertureMagiciansCurtainView", "_SBSystemApertureGainMapView", "_SBGainMapView"];
 let hidden = [];
 function curtains() {
- const hideForColor = on && fillHex() !== 0x000000;
+ const hideForColor = on && fillHex() !== 0x000000 && islands()[1].every(v => !opened(v));
  if (!on || (!pref("gap") && !hideForColor)) {
  for (const v of hidden) v.setHidden_(false);
  hidden = [];
