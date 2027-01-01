@@ -1,20 +1,8 @@
 {
  "name": "Fluxxis Repo",
- "description": "PixelPet, LineageQS, Hide Notch Bar and Hide Telegram Plaque for jinsb (iOS 27).",
+ "description": "PixelPet, LineageQS and Hide Telegram Plaque for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
-  {
-   "id": "com.fluxxis.hidenotchbar",
-   "name": "Hide Notch Bar",
-   "version": "1.3",
-   "author": "Fluxxis",
-   "description": "Hides the app plaque at the top above Dynamic Island, such as Telegram, return-to-app and recording banners. The Island and status icons stay visible.",
-   "section": "Status Bar",
-   "only": "bar",
-   "file": "packages/com.fluxxis.hidenotchbar-1.3.json",
-   "sha256": "5a8dfa0da894aef745870dd4a1a2f76e5924bc9c59c67db1ca6ce1c162f4e659",
-   "icon": "icons/com.fluxxis.hidenotchbar.png"
-  },
   {
    "id": "com.fluxxis.hidetelegramplaque",
    "name": "Hide Telegram Plaque",
