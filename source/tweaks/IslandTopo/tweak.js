@@ -47,6 +47,36 @@ function islandFrame(view) {
  const b = view.bounds(), screen = view.window().bounds();
  return [(screen[2] - b[2]) / 2, Number(pref("top")), b[2], b[3]];
 }
+function hasLiveContent(view, depth) {
+ if (!view || depth > 5) return false;
+ for (const child of view.subviews()) {
+  try {
+   if (child.tag() === TAG || child.tag() === TAG + 3) continue;
+   const name = String(child.class());
+   const b = child.bounds();
+   if (!child.isHidden() && child.alpha() > 0.05 && b[2] > 6 && b[3] > 6 && /Image|Label|Artwork|NowPlaying|Media|Glyph/.test(name)) return true;
+   if (hasLiveContent(child, depth + 1)) return true;
+  } catch (e) {}
+ }
+ return false;
+}
+function windowHost(view) {
+ let host = view;
+ for (let i = 0; i < 8 && host && host.superview(); i++) {
+  const parent = host.superview();
+  if (String(parent.class()).includes("Window")) return host;
+  host = parent;
+ }
+ return view;
+}
+function clearShell(view, depth) {
+ if (!view || depth > 4) return;
+ try {
+  const name = String(view.class());
+  if (view.tag() !== TAG && view.tag() !== TAG + 3 && !/Image|Label|Button|Artwork/.test(name)) view.setBackgroundColor_(cls("UIColor").clearColor());
+ } catch (e) {}
+ for (const child of view.subviews()) clearShell(child, depth + 1);
+}
 function paintFill(view, restart) {
  const window = view.window();
  if (!window) return;
@@ -66,9 +96,9 @@ function paintFill(view, restart) {
   cap.addSubview_(lines);
   window.addSubview_(cap);
  }
- let f = islandFrame(view);
+ const f = islandFrame(view);
  if (f[2] > 280 || f[3] > 50) { if (cap) cap.setHidden_(true); return; }
- const music = busy([view]);
+ const music = busy([view]) || hasLiveContent(view, 0);
  cap.setFrame_(f);
  cap.layer().setCornerRadius_(Math.min(f[2], f[3]) / 2);
  cap.setBackgroundColor_(color(hex));
@@ -76,15 +106,17 @@ function paintFill(view, restart) {
  cap.setHidden_(false);
  const lines = [...cap.subviews()][0];
  if (lines) {
-  lines.setHidden_(false);
-  paintLines(lines, lineHex(hex));
-  lines.setAlpha_(Number(pref("opacity")) / 100);
-  flow(lines.layer());
+  lines.setHidden_(music);
+  if (!music) {
+   paintLines(lines, lineHex(hex));
+   lines.setAlpha_(Number(pref("opacity")) / 100);
+   flow(lines.layer());
+  }
  }
- try { view.setBackgroundColor_(cls("UIColor").clearColor()); } catch (e) {}
  if (music) {
-  try { window.insertSubview_belowSubview_(cap, view); }
-  catch (e) { window.insertSubview_atIndex_(cap, 0); }
+  clearShell(view, 0);
+  window.insertSubview_atIndex_(cap, 0);
+  try { window.bringSubviewToFront_(windowHost(view)); } catch (e) { log("Island Topo host:", e); }
  } else window.bringSubviewToFront_(cap);
 }
 
