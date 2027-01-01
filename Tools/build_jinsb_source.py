@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build public/ jinsb source folder matching 34306/jinsb/tools/make_source.py.
 
-Embeds all 24 whole character PNGs + 17 RPG emotion FX frames directly inside
-the generated package script so SpringBoard needs zero network calls.
+Also quantizes and embeds all 24 character PNGs + 7 FX PNGs directly inside the
+generated package script so SpringBoard needs zero network calls.
 """
 
 from __future__ import annotations

@@ -1,10 +1,10 @@
 {
   "id": "com.fluxxis.pixelpet",
   "name": "PixelPet",
-  "version": "2.5",
+  "version": "1.3",
   "author": "Fluxxis",
   "section": "Home Screen",
-  "description": "Smooth single-sprite floating pixel-art companion (24 characters: boys, animals, girls) with native gesture drag/fling, UIView spring animations, iOS 27 silent-mode detection and RPG emotion bubbles.",
+  "description": "Draggable floating pixel-art companion (24 characters: boys, animals, girls). Reacts to tap, drag, charging, low battery, music, night, notifications and silent mode.",
   "prefs": [
     {
       "key": "character",
