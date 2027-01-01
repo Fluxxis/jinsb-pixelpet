@@ -53,7 +53,7 @@ function paintFill(view, restart) {
  let cap = window.viewWithTag_(TAG + 3);
  if (cap && (!on || restart)) { cap.removeFromSuperview(); cap = null; }
  const hex = fillHex();
- const show = on && !opened(view) && !busy([view]) && hex !== 0x000000;
+ const show = on && hex !== 0x000000;
  if (!show) { if (cap) cap.setHidden_(true); return; }
  if (!cap) {
   cap = cls("UIView").alloc().initWithFrame_([0, 0, 10, 10]);
@@ -67,6 +67,7 @@ function paintFill(view, restart) {
   window.addSubview_(cap);
  }
  const f = islandFrame(view);
+ const music = busy([view]) || opened(view);
  cap.setFrame_(f);
  cap.layer().setCornerRadius_(Math.min(f[2], f[3]) / 2);
  cap.setBackgroundColor_(color(hex));
@@ -74,11 +75,18 @@ function paintFill(view, restart) {
  cap.setHidden_(false);
  const lines = [...cap.subviews()][0];
  if (lines) {
-  paintLines(lines, lineHex(hex));
-  lines.setAlpha_(Number(pref("opacity")) / 100);
-  flow(lines.layer());
+  lines.setHidden_(music);
+  if (!music) {
+   paintLines(lines, lineHex(hex));
+   lines.setAlpha_(Number(pref("opacity")) / 100);
+   flow(lines.layer());
+  }
  }
- window.bringSubviewToFront_(cap);
+ try { view.setBackgroundColor_(cls("UIColor").clearColor()); } catch (e) {}
+ if (music) {
+  try { window.insertSubview_belowSubview_(cap, view); }
+  catch (e) { window.insertSubview_atIndex_(cap, 0); }
+ } else window.bringSubviewToFront_(cap);
 }
 
 function islands() {
@@ -177,16 +185,16 @@ function apply(restart) {
  view.addSubview_(box);
  }
  const fill = fillHex();
- const painted = !opened(view) && !active && fill !== 0x000000;
- box.setBackgroundColor_(painted ? color(fill) : cls("UIColor").clearColor());
+ const idlePaint = !opened(view) && !active && fill !== 0x000000;
+ box.setBackgroundColor_(cls("UIColor").clearColor());
  box.setAlpha_(1);
  const overlay = [...box.subviews()][0];
  if (overlay) {
-  paintLines(overlay, painted ? lineHex(fill) : 0xFFFFFF);
+  paintLines(overlay, idlePaint ? lineHex(fill) : 0xFFFFFF);
   overlay.setAlpha_(Number(pref("opacity")) / 100);
  }
  sync(view);
- box.setHidden_(opened(view) || (fill !== 0x000000 && !active));
+ box.setHidden_(opened(view) || fill !== 0x000000);
  flow([...box.subviews()][0].layer());
  if (!opened(view) && fill === 0x000000) view.bringSubviewToFront_(box);
  try { paintFill(view, restart); } catch (e) { log("Island Topo paint:", e); }
@@ -204,7 +212,7 @@ for (const cn of NAMES) {
  const box = self.viewWithTag_(TAG);
  const custom = fillHex() !== 0x000000;
  if (box) {
-  box.setHidden_(opened(self) || (custom && !busy([self])));
+  box.setHidden_(opened(self) || custom);
   if (!opened(self) && !custom) self.bringSubviewToFront_(box);
  }
  try { paintFill(self, false); } catch (e) { log("Island Topo paint:", e); }
@@ -218,9 +226,7 @@ for (const cn of NAMES) {
 const CURTAINS = ["_SBSystemApertureMagiciansCurtainView", "_SBSystemApertureGainMapView", "_SBGainMapView"];
 let hidden = [];
 function curtains() {
- const list = islands()[1];
- const idle = list.length && list.every(v => !opened(v)) && !busy(list);
- const hideForColor = fillHex() !== 0x000000 && idle;
+ const hideForColor = on && fillHex() !== 0x000000;
  if (!on || (!pref("gap") && !hideForColor)) {
  for (const v of hidden) v.setHidden_(false);
  hidden = [];
