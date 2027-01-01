@@ -1,0 +1,32 @@
+{
+  "id": "com.fluxxis.qennntwindows",
+  "name": "Qennnt Windows",
+  "version": "1.0",
+  "author": "qennnt",
+  "section": "SpringBoard",
+  "description": "Collapses the open app into a small floating window. Pinch with two fingers, or long-press the app card in the switcher. Drag the window by the top bar.",
+  "prefs": [
+    {
+      "key": "width",
+      "title": "Window width, %",
+      "kind": "slider",
+      "default": 72,
+      "min": 48,
+      "max": 92,
+      "step": 2
+    },
+    {
+      "key": "maxWindows",
+      "title": "Max windows",
+      "kind": "slider",
+      "default": 3,
+      "min": 1,
+      "max": 4,
+      "step": 1
+    },
+    {
+      "kind": "note",
+      "title": "Pinch inward with two fingers to collapse the app. Drag the top bar to move. Red closes, yellow minimizes, green opens the app fullscreen."
+    }
+  ]
+}
