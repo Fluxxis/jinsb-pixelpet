@@ -1,9 +1,9 @@
 {
   "id": "local.flexclock",
   "name": "FlexClock",
-  "version": "0.3",
+  "version": "0.4",
   "author": "Lumid, after tr3tol",
-  "description": "Lock screen clock made of pictures: Anime, Pixel, CRT and Sakura digits, animated or still, with size, spacing and tint. For iOS 27. Port of FlexClock (GPL-3.0).",
+  "description": "Lock screen clock made of pictures: Anime, Pixel, CRT, Sakura and anime girl digit packs with skirts, animated or still.",
   "section": "Lock Screen",
   "prefs": [
     {
@@ -20,7 +20,15 @@
         "Anime",
         "Pixel",
         "CRT",
-        "Sakura"
+        "Sakura",
+        "Pink Skirt",
+        "Sailor",
+        "Frills",
+        "Idol",
+        "Maid",
+        "Summer",
+        "Gothic",
+        "Princess"
       ],
       "default": "Anime"
     },
