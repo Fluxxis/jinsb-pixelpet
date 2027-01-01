@@ -1,4 +1,4 @@
-// Qennnt Windows 1.7 for 34306/jinsb (iOS 27)
+// Qennnt Windows 1.8 for 34306/jinsb (iOS 27)
 // Hold an app card in the switcher to open that app in a small live window.
 
 const TAG = 0x51574E;
@@ -427,12 +427,29 @@ function layoutItem(item) {
   item.content.setHidden_(item.minimized ? 1 : 0);
   if (item.minimized) return;
   const cw = w, ch = Math.max(1, h - BAR_H);
-  item.content.setFrame_([0, BAR_H, cw, ch]);
-  if (item.sceneVC && item.sized !== cw + "x" + ch) {
-    item.sized = cw + "x" + ch;
+  fitContent(item, cw, ch);
+}
+function fitContent(item, cw, ch) {
+  if (!item.content) return;
+  if (!item.live) {
+    item.content.setFrame_([0, BAR_H, cw, ch]);
+    try { item.content.setContentMode_(0); } catch (e) {}
+    try { item.content.setClipsToBounds_(1); } catch (e) {}
+    return;
+  }
+  const sz = screenSize();
+  const sx = cw / sz[0], sy = ch / sz[1];
+  item.content.setBounds_([0, 0, sz[0], sz[1]]);
+  item.content.setCenter_([cw / 2, BAR_H + ch / 2]);
+  try {
+    item.content.setTransform_([sx, 0, 0, sy, 0, 0]);
+  } catch (e) {
+    item.content.setFrame_([0, BAR_H, cw, ch]);
+  }
+  if (item.sceneVC) {
     attempt("scene size", () => {
       if (has(item.sceneVC, "setContentReferenceSize:withContentOrientation:andContainerOrientation:")) {
-        item.sceneVC.setContentReferenceSize_withContentOrientation_andContainerOrientation_([cw, ch], 1, 1);
+        item.sceneVC.setContentReferenceSize_withContentOrientation_andContainerOrientation_(sz, 1, 1);
       }
     });
   }
@@ -559,7 +576,7 @@ function retryHost(bid, left) {
   if (!item || item.live || left <= 0) return;
   if (!item.scene) item.scene = sceneFor(bid);
   if (item.scene) setSceneLive(item.scene, true, screenSize());
-  const hosted = item.scene ? sceneViewFor(item.scene, [item.w, Math.max(1, item.h - BAR_H)]) : null;
+  const hosted = item.scene ? sceneViewFor(item.scene, screenSize()) : null;
   const content = hosted ? hosted.view : hostViewFor(item.scene, bid);
   if (!content && !item.scene) say("retry no scene", bid);
   if (content) {
@@ -943,7 +960,7 @@ function start() {
   setupHooks();
   startTimers();
   scanGestures();
-  say("1.7 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
+  say("1.8 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
 }
 
 onSwitch((on) => {
