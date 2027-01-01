@@ -1,0 +1,46 @@
+{
+  "id": "fr.yv5b0.toutfermer",
+  "name": "CloseMultitâche",
+  "version": "1.8",
+  "author": "YV5B0",
+  "description": "A round glass trash button in the App Switcher that closes every app at once.",
+  "section": "App Switcher",
+  "prefs": [
+    {
+      "key": "style",
+      "title": "Theme",
+      "kind": "choice",
+      "default": "Clear",
+      "options": [
+        "Clear",
+        "Red"
+      ]
+    },
+    {
+      "key": "position",
+      "title": "Position",
+      "kind": "choice",
+      "default": "Bottom",
+      "options": [
+        "Bottom",
+        "Top",
+        "Bottom left",
+        "Bottom right"
+      ]
+    },
+    {
+      "key": "garder",
+      "title": "Apps to keep open",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "kind": "note",
+      "title": "Apps to keep open: their names, separated by commas, like WhatsApp, Waze. The app playing music, jinsb and Cyanide always stay open."
+    },
+    {
+      "kind": "note",
+      "title": "By YV5B0 · @YV5B0 on X"
+    }
+  ]
+}

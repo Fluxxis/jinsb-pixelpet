@@ -1,0 +1,132 @@
+{
+  "id": "local.flexclock",
+  "name": "FlexClock",
+  "version": "0.3",
+  "author": "Lumid, after tr3tol",
+  "description": "Lock screen clock made of pictures: Anime, Pixel, CRT and Sakura digits, animated or still, with size, spacing and tint. For iOS 27. Port of FlexClock (GPL-3.0).",
+  "section": "Lock Screen",
+  "prefs": [
+    {
+      "key": "enabled",
+      "title": "Enabled",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "pack",
+      "title": "Digits",
+      "kind": "choice",
+      "options": [
+        "Anime",
+        "Pixel",
+        "CRT",
+        "Sakura"
+      ],
+      "default": "Anime"
+    },
+    {
+      "key": "animation",
+      "title": "Animation",
+      "kind": "choice",
+      "options": [
+        "Animated",
+        "Static"
+      ],
+      "default": "Animated"
+    },
+    {
+      "key": "staticInLowPower",
+      "title": "Still in Low Power Mode",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "speed",
+      "title": "Animation speed",
+      "kind": "slider",
+      "min": 0.25,
+      "max": 3,
+      "step": 0.05,
+      "default": 1
+    },
+    {
+      "key": "size",
+      "title": "Digit size",
+      "kind": "slider",
+      "min": 0.3,
+      "max": 2.5,
+      "step": 0.05,
+      "default": 0.75
+    },
+    {
+      "key": "spacing",
+      "title": "Spacing",
+      "kind": "slider",
+      "min": -25,
+      "max": 40,
+      "step": 1,
+      "default": -2
+    },
+    {
+      "key": "offset",
+      "title": "Vertical offset",
+      "kind": "slider",
+      "min": -120,
+      "max": 120,
+      "step": 1,
+      "default": 10
+    },
+    {
+      "key": "format",
+      "title": "Time format",
+      "kind": "choice",
+      "options": [
+        "System",
+        "12-hour",
+        "24-hour"
+      ],
+      "default": "System"
+    },
+    {
+      "key": "seconds",
+      "title": "Show seconds",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hideDate",
+      "title": "Hide date",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "tint",
+      "title": "Tint",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "color",
+      "title": "Color",
+      "kind": "choice",
+      "options": [
+        "Orange",
+        "Red",
+        "Pink",
+        "Purple",
+        "Indigo",
+        "Blue",
+        "Green",
+        "Yellow",
+        "Teal",
+        "Black & white",
+        "Grey"
+      ],
+      "default": "Orange"
+    },
+    {
+      "kind": "note",
+      "title": "Defaults, at the top right, resets all settings of FlexClock."
+    }
+  ]
+}

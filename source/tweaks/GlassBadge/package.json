@@ -1,0 +1,67 @@
+{
+  "id": "com.afnas.badgehider",
+  "name": "GlassBadge",
+  "version": "2.0",
+  "author": "Afnas",
+  "description": "Glass badge with numbers, or hide badges.",
+  "section": "Utilities",
+  "prefs": [
+    {
+      "default": false,
+      "key": "hide",
+      "kind": "switch",
+      "title": "Hide badge"
+    },
+    {
+      "default": true,
+      "key": "glass",
+      "kind": "switch",
+      "title": "Glass badge"
+    },
+    {
+      "default": false,
+      "key": "purple",
+      "kind": "switch",
+      "title": "Purple badge"
+    },
+    {
+      "default": false,
+      "key": "blue",
+      "kind": "switch",
+      "title": "Blue badge"
+    },
+    {
+      "default": false,
+      "key": "black",
+      "kind": "switch",
+      "title": "Black badge"
+    },
+    {
+      "default": false,
+      "key": "bounce",
+      "kind": "switch",
+      "title": "Pop and wiggle"
+    },
+    {
+      "default": false,
+      "key": "tap",
+      "kind": "switch",
+      "title": "Swipe down to disappear"
+    },
+    {
+      "default": false,
+      "key": "noVibrate",
+      "kind": "switch",
+      "title": "Turn off badge vibration"
+    },
+    {
+      "default": 0.12,
+      "key": "glassAlpha",
+      "kind": "slider",
+      "title": "Clear ←→ Tinted",
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    }
+  ]
+}

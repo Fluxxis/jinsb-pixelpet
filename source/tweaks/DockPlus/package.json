@@ -1,0 +1,48 @@
+{
+  "id": "com.cla33ic.dockplus",
+  "name": "DockPlus",
+  "version": "1.1",
+  "author": "cla33ic",
+  "description": "Hides the dock's background and fits up to eight icons, which shrink to make room. Can also hide the names of apps, folders, and widgets on the home screen. Not for iPad or iPhone Duo.",
+  "section": "Dock",
+  "only": "bar",
+  "prefs": [
+    {
+      "key": "background",
+      "title": "Hide the dock background",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "icons",
+      "title": "Icons in the dock",
+      "kind": "slider",
+      "default": 4,
+      "min": 4,
+      "max": 8,
+      "step": 1
+    },
+    {
+      "kind": "note",
+      "title": "4 is the normal dock. Icons that no longer fit move to the home screen. Folders always stay in the first four spots; in any other spot, iOS would break them up on restart."
+    },
+    {
+      "key": "appNames",
+      "title": "Hide app names",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "folderNames",
+      "title": "Hide folder names",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "widgetNames",
+      "title": "Hide widget names",
+      "kind": "switch",
+      "default": false
+    }
+  ]
+}

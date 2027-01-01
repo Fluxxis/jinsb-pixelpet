@@ -1,8 +1,64 @@
 {
  "name": "qennnt",
- "description": "PixelPet, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows and Notisland for jinsb (iOS 27).",
+ "description": "PixelPet, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
+  {
+   "id": "com.johndie.appdata",
+   "name": "AppData",
+   "version": "1.1.1",
+   "author": "Jond_ie",
+   "description": "Hold an app icon or swipe up on it to see its version, folders and bundle ID. You can also change the badge, clear caches or jump to its settings. Idea from AppData by Fouad Raheb.",
+   "section": "Home Screen",
+   "file": "packages/com.johndie.appdata-1.1.1.json",
+   "sha256": "4f5a9e26763fb0aaf44f0fa11f46bb38c6c4b2656b8c5db70d7ab8b3d426f39c",
+   "icon": "icons/com.johndie.appdata.png"
+  },
+  {
+   "id": "fr.yv5b0.toutfermer",
+   "name": "CloseMultitâche",
+   "version": "1.8",
+   "author": "YV5B0",
+   "description": "A round glass trash button in the App Switcher that closes every app at once.",
+   "section": "App Switcher",
+   "file": "packages/fr.yv5b0.toutfermer-1.8.json",
+   "sha256": "8b47ab21b7bce907226970f2fb9829aeed1797809756ae0df291e770ed2111d1",
+   "icon": "icons/fr.yv5b0.toutfermer.png"
+  },
+  {
+   "id": "com.cla33ic.dockplus",
+   "name": "DockPlus",
+   "version": "1.1",
+   "author": "cla33ic",
+   "description": "Hides the dock's background and fits up to eight icons, which shrink to make room. Can also hide the names of apps, folders, and widgets on the home screen. Not for iPad or iPhone Duo.",
+   "section": "Dock",
+   "only": "bar",
+   "file": "packages/com.cla33ic.dockplus-1.1.json",
+   "sha256": "a947b37850dae90def1c1925b376805adaedbe849ee1227916a466d965ea4ffa",
+   "icon": "icons/com.cla33ic.dockplus.png"
+  },
+  {
+   "id": "local.flexclock",
+   "name": "FlexClock",
+   "version": "0.3",
+   "author": "Lumid, after tr3tol",
+   "description": "Lock screen clock made of pictures: Anime, Pixel, CRT and Sakura digits, animated or still, with size, spacing and tint. For iOS 27. Port of FlexClock (GPL-3.0).",
+   "section": "Lock Screen",
+   "file": "packages/local.flexclock-0.3.json",
+   "sha256": "6e9c0eea7df1a93d00ccb032053cfa49df28e7248f907fc1f73a1fe53ce1825a",
+   "icon": "icons/local.flexclock.png"
+  },
+  {
+   "id": "com.afnas.badgehider",
+   "name": "GlassBadge",
+   "version": "2.0",
+   "author": "Afnas",
+   "description": "Glass badge with numbers, or hide badges.",
+   "section": "Utilities",
+   "file": "packages/com.afnas.badgehider-2.0.json",
+   "sha256": "98229004216d33f01a88fe7ca99cce07e0f1165c7cca6f723f47c99a1be6da14",
+   "icon": "icons/com.afnas.badgehider.png"
+  },
   {
    "id": "com.fluxxis.hidetelegramplaque",
    "name": "Hide Telegram Plaque",
@@ -14,6 +70,17 @@
    "file": "packages/com.fluxxis.hidetelegramplaque-1.0.json",
    "sha256": "0e7c4de2f54cbc399d2dd131c89c94f5d4f2f3b488cc267e54c2fb52649588c7",
    "icon": "icons/com.fluxxis.hidetelegramplaque.png"
+  },
+  {
+   "id": "local.islandglow",
+   "name": "Island Glow",
+   "version": "0.2",
+   "author": "Lumid",
+   "description": "A colored glow around the Dynamic Island while it shows something. For iOS 27.",
+   "section": "SpringBoard",
+   "file": "packages/local.islandglow-0.2.json",
+   "sha256": "974e6ef5c6c88bfd0a48e62cd28e5b1d190d1112e84c2debe064a1908da979f3",
+   "icon": "icons/local.islandglow.png"
   },
   {
    "id": "com.local.islandbreath",
