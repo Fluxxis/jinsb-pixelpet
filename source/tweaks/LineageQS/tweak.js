@@ -168,17 +168,46 @@ function findStatus() {
 const entry = (data, sel) => { const e = data && has(data, sel) ? data.call(sel) : null; return e && has(e, "isEnabled") && e.isEnabled() && has(e, "displayValue") ? e : null; };
 const number = v => typeof v === "number" && isFinite(v) ? v : typeof v === "boolean" ? +v : -1;
 function readStatus() {
- const s = { carrier: "", battery: -1, charging: false, saver: false, airplane: false, cell: -1, wifi: -1 };
+ const s = { carrier: "", battery: -1, charging: false, saver: false, airplane: false, cell: -1, wifi: -1, call: false, rec: false, loc: false, hot: false, mic: false };
  attempt("battery", () => { const l = number(power.batteryLevel()), st = power.batteryState(); s.battery = l < 0 ? -1 : Math.round(l * 100); s.charging = st === 2 || st === 3; });
  s.saver = !!sys.battery && attempt("saver", () => sys.battery.read(), false); s.airplane = !!sys.airplane && attempt("airplane", () => sys.airplane.read(), false);
  const wifiOn = !sys.wifi || attempt("wifi", () => sys.wifi.read(), false);
  attempt("phone", () => { const i = phone && phone._primarySubscriptionInfo(); if (!i) return; if (has(i, "operatorName")) s.carrier = String(i.operatorName() || ""); if (has(i, "signalStrengthBars")) s.cell = number(i.signalStrengthBars()); });
+ attempt("call", () => {
+ if (phone && has(phone, "inCall") && phone.inCall()) s.call = true;
+ else if (phone && has(phone, "isInCall") && phone.isInCall()) s.call = true;
+ else {
+ const tu = shared("TUCallCenter", "sharedInstance");
+ if (tu && has(tu, "currentCalls") && (tu.currentCalls() || []).length) s.call = true;
+ else if (tu && has(tu, "activeVideoCall") && tu.activeVideoCall()) s.call = true;
+ }
+ });
  attempt("wifi", () => { if (wifiBars && wifiOn && (!has(wifiBars, "isAssociated") || wifiBars.isAssociated())) s.wifi = number(wifiBars.signalStrengthBars()); });
+ attempt("hotspot", () => { s.hot = !!(sys.hotspot && sys.hotspot.read()); });
+ attempt("record", () => {
+ loadFw("/System/Library/Frameworks/ReplayKit.framework");
+ const r = cls("RPScreenRecorder");
+ if (r && has(r, "sharedRecorder")) s.rec = !!r.call("sharedRecorder").isRecording();
+ });
+ attempt("location", () => { s.loc = false; });
  if (bar && (s.cell < 0 || s.wifi < 0 || !s.carrier)) attempt("status bar", () => {
  const d = bar[0].call(bar[1]), c = entry(d, "cellularEntry"), w = entry(d, "wifiEntry"); if (c && s.cell < 0) s.cell = number(c.displayValue()); if (c && !s.carrier && has(c, "string")) s.carrier = String(c.string() || "");
  if (!wifiBars && w && wifiOn) s.wifi = number(w.displayValue());
  });
+ if (bar) attempt("status extras", () => {
+ const d = bar[0].call(bar[1]);
+ for (const sel of ["locationEntry", "locationIconEntry"]) { const e = d && has(d, sel) ? d.call(sel) : null; if (e && has(e, "isEnabled") && e.isEnabled()) s.loc = true; }
+ });
  return s;
+}
+function notchPhone() {
+ try { const top = main && main.view() ? main.view().safeAreaInsets()[0] : 0; return top >= 40 && top < 58; } catch (e) { return false; }
+}
+function sfIcon(parent, symbol) {
+ const v = make("UIImageView", parent); v.call("setContentMode:", 1);
+ const img = cls("UIImage").call("systemImageNamed:", symbol);
+ if (img) v.call("setImage:", img.call("imageWithRenderingMode:", 2));
+ return v;
 }
 function findSystem() {
  for (const f of ["BluetoothManager", "CoreBrightness", "Focus", "LowPowerMode"]) attempt(f, () => { const b = cls("NSBundle").call("bundleWithPath:", "/System/Library/PrivateFrameworks/" + f + ".framework"); if (b) b.load(); });
@@ -472,6 +501,7 @@ function build() {
  // header: large clock | carrier, date | status icons and battery (ExpandedShadeHeader)
  p.clock = control(p.content, ID.clock, null, true); p.time = label(p.clock, 36, MEDIUM); p.date = label(p.content, 14, MEDIUM); p.carrier = label(p.content, 14, MEDIUM); p.carrier.call("setTextAlignment:", 2);
  p.plane = picture(p.content); p.plane.call("setImage:", image("stat_sys_airplane_mode")); p.cell = picture(p.content); p.wifi = picture(p.content);
+ p.call = sfIcon(p.content, "phone.fill"); p.rec = sfIcon(p.content, "record.circle"); p.loc = sfIcon(p.content, "location.fill"); p.hot = sfIcon(p.content, "personalhotspot");
  p.body = plate(p.content, 4); p.body.call("setClipsToBounds:", true); p.charge = plate(p.body, 0); p.cap = plate(p.content, 0.75); p.mark = picture(p.content); p.percent = label(p.content, 14, MEDIUM);
  // brightness: two parts of the track with the thumb between them
  p.track = make("UIView", p.content); p.track.call("setTag:", ID.track); p.full = plate(p.track, 12); p.rest = plate(p.track, 12); p.full.layer().call("setMaskedCorners:", 5); p.rest.layer().call("setMaskedCorners:", 10);
@@ -525,7 +555,7 @@ function palette(dark) {
  none: color(surface, 0.18), noneText: color(dark ? 0xA9AAB5 : 0x5D5F68, 0.38), shade: color(text, 0.15), gray: color(text, 0.1), grayText: color(text, 0.38), frame: color(primary, 0.15), group: color(surface, 0.32), hole: color(dark ? 0xC0C6DC : 0x585F72, 0.3),
  empty: color(dark ? 0xFFFFFF : 0, dark ? 0.45 : 0.2), full: color(dark ? 0xFFFFFF : 0), green: color(0x18CC47), yellow: color(0xFFC917), red: color(0xFF0E01) };
  const bg = (v, c) => v.call("setBackgroundColor:", c), ink = (v, c) => v.call("setTintColor:", c);
- bg(ui.view, color(dark ? 0x0D0E12 : 0xDDE1F0, 0.38)); for (const l of [ui.time, ui.date, ui.carrier, ui.percent]) l.call("setTextColor:", pal.text); for (const i of [ui.plane, ui.cell, ui.wifi, ui.mark, ui.autoIcon, ui.edit.icon, ui.gear.icon]) ink(i, pal.text);
+ bg(ui.view, color(dark ? 0x0D0E12 : 0xDDE1F0, 0.38)); for (const l of [ui.time, ui.date, ui.carrier, ui.percent]) l.call("setTextColor:", pal.text); for (const i of [ui.plane, ui.cell, ui.wifi, ui.mark, ui.autoIcon, ui.edit.icon, ui.gear.icon, ui.call, ui.rec, ui.loc, ui.hot]) ink(i, pal.text);
  bg(ui.full, pal.on); bg(ui.thumb, pal.on); bg(ui.rest, pal.off); bg(ui.auto, pal.off); bg(ui.gear.view, pal.off); bg(ui.power.view, pal.on); ink(ui.power.icon, pal.onText); bg(ui.body, pal.empty); bg(ui.cap, pal.empty); for (const d of ui.dots) bg(d, pal.text);
  ui.battery = null; ui.sunKind = null; for (const k in ui.tiles) ui.tiles[k].state = null; dots();
 }
@@ -564,10 +594,11 @@ function status() {
  ui.battery = bat; const ink = s.charging ? pal.green : s.saver ? pal.yellow : s.battery <= 5 ? pal.red : pal.full; put(ui.charge, 0, 0, Math.ceil(24 * Math.max(0, s.battery) / 100), 13); ui.charge.call("setBackgroundColor:", ink);
  ui.cap.call("setHidden:", !!kind); ui.mark.call("setHidden:", !kind); if (kind) ui.mark.call("setImage:", image("battery_" + kind));
  }
- const look = [s.airplane, s.cell, s.wifi, kind, ui.t_percent].join(); if (ui.status === look && !moved) return; ui.status = look;
+ const look = [s.airplane, s.cell, s.wifi, kind, ui.t_percent, s.call, s.rec, s.loc, s.hot].join(); if (ui.status === look && !moved) return; ui.status = look;
  let x = ui.x0 + ui.w; const y = ui.statusY, left = (v, w, h, gap) => { x -= w; put(v, x, y + (20 - h) / 2, w, h); x -= gap; };
  const pw = Math.ceil(ui.percent.call("sizeThatFits:", [100, 20])[0]); left(ui.percent, pw, 20, 4); if (kind) { left(ui.mark, 8, 9, -2); } else left(ui.cap, 1.5, 6, 1); left(ui.body, 24, 13, 5);
  for (const [v, icon] of [[ui.wifi, s.wifi >= 0 && "ic_wifi_" + Math.min(3, s.wifi)], [ui.cell, s.cell >= 0 && !s.airplane && "ic_mobile_" + Math.min(4, s.cell) + "_4_bar"], [ui.plane, s.airplane && "stat_sys_airplane_mode"]]) { v.call("setHidden:", !icon); if (icon) { v.call("setImage:", image(icon)); left(v, 17, 13, 4); } }
+ for (const [v, on, tint] of [[ui.hot, s.hot, pal.green], [ui.loc, s.loc, pal.text], [ui.rec, s.rec, pal.red], [ui.call, s.call, pal.green]]) { v.call("setHidden:", !on); if (on) { v.call("setTintColor:", tint); left(v, 14, 14, 5); } }
 }
 function refresh() {
  if (!ui) return; const dark = isDark(), fresh = !pal || pal.dark !== dark; if (fresh) { palette(dark); if (ed && !editing) dropEditor(); prepare(); }
@@ -730,9 +761,13 @@ function install() {
  if (!pages) { say("Control Center is not as expected; nothing was changed"); return; }
  const old = view.call("viewWithTag:", TAG); if (old) old.removeFromSuperview(); // of an earlier run of jinsb
  findSystem(); load(); ui = build();
- stock = [pages.view(), ...(view.subviews() || []).filter(v => name(v) === "CCUIHeaderPocketView")];
+ stock = [pages.view()];
+ if (!notchPhone()) stock.push(...(view.subviews() || []).filter(v => name(v) === "CCUIHeaderPocketView"));
+ else for (const v of (view.subviews() || []).filter(v => name(v) === "CCUIHeaderPocketView")) { v.call("setHidden:", false); view.call("bringSubviewToFront:", v); }
  whenGone(ui.view, "setHidden:", 1); for (const v of stock) whenGone(v, "setHidden:", 0);
- view.call("addSubview:", ui.view); place(); refresh(); stretch(0); swap(on); say("panel in place");
+ view.call("addSubview:", ui.view); place(); refresh(); stretch(0); swap(on);
+ if (notchPhone()) for (const v of (view.subviews() || []).filter(v => name(v) === "CCUIHeaderPocketView")) { v.call("setHidden:", false); view.call("bringSubviewToFront:", v); }
+ say("panel in place");
 }
 
 function find() {
@@ -760,7 +795,7 @@ function hooks() {
  && hook(C, UP, (self, orig, sender) => { if (!sender || !inside("press", () => pressed(sender, false), false)) orig(); })
  && hook(C, "_beginPresentationAnimated:interactive:", (self, orig) => {
  const r = orig(); if (!live()) return r; open = true; if (!follows()) inside("open", () => animated(0.35, () => stretch(1)));
- after(0, () => { attempt("radios", () => { if (tries-- > 0) findRadios(); }); attempt("modes", findSystem); if (editing) closeEditor(); place(); refresh(); }); return r; })
+ after(0, () => { attempt("radios", () => { if (tries-- > 0) findRadios(); }); attempt("modes", findSystem); if (editing) closeEditor(); place(); refresh(); if (notchPhone() && main) { const view = main.view(); for (const v of (view.subviews() || []).filter(x => name(x) === "CCUIHeaderPocketView")) { v.call("setHidden:", false); view.call("bringSubviewToFront:", v); } } }); return r; })
  && hook(C, "_endPresentationWithUUID:", (self, orig) => { orig(); if (live()) inside("open", () => animated(0.2, () => stretch(1))); }) // also after a dismissal the finger took back
  && hook(C, "_beginDismissalAnimated:interactive:", (self, orig) => { if (holdingClose()) { say("blocked dismissal while a tile toggles"); return; } const r = orig(); if (live()) { open = false; if (!follows()) inside("close", () => animated(0.25, () => stretch(0))); } return r; });
  // these two only make it smoother; without them it opens and closes by itself
@@ -780,10 +815,10 @@ function boot() {
  if (!cls(C) || !hooks()) { say("this iOS has another Control Center; nothing was changed"); return true; }
  onSwitch(state => { on = state; if (ui) { swap(on); if (on) { place(); refresh(); } } else if (on) start(3); });
  onPrefs(() => { pal = null; if (ui) { palette(isDark()); refresh(); } });
- every(10, () => { if (on && ui && open && !editing) refresh(); });
+ every(2, () => { if (on && ui && open && !editing) refresh(); });
  after(1, () => start(10)); return true;
 }
-say("version 1.3");
+say("version 1.4");
 if (!attempt("boot", boot, false)) {
  say("SpringBoard does not answer yet; waiting");
  const stop = every(3, () => { if (booted || attempt("boot", boot, false)) { stop(); say("SpringBoard answers after", ++waited, "turns"); } else if (++waited > 100) { stop(); say("gave up; close jinsb and inject again"); } });
