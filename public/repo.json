@@ -1,6 +1,6 @@
 {
  "name": "qennnt",
- "description": "PixelPet, LineageQS and Hide Telegram Plaque for jinsb (iOS 27).",
+ "description": "PixelPet, LineageQS, Hide Telegram Plaque and Island Topo for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
   {
@@ -14,6 +14,17 @@
    "file": "packages/com.fluxxis.hidetelegramplaque-1.0.json",
    "sha256": "0e7c4de2f54cbc399d2dd131c89c94f5d4f2f3b488cc267e54c2fb52649588c7",
    "icon": "icons/com.fluxxis.hidetelegramplaque.png"
+  },
+  {
+   "id": "com.local.islandbreath",
+   "name": "Island Topo",
+   "version": "2.6",
+   "author": "me",
+   "description": "Текущие топографические линии в Dynamic Island",
+   "section": "Island",
+   "file": "packages/com.local.islandbreath-2.6.json",
+   "sha256": "d90dd3e825447ecd85306a640bf7fd2c921043d82f9ebe8b22d446c45ff9e24f",
+   "icon": "icons/com.local.islandbreath.png"
   },
   {
    "id": "com.fluxxis.lineageqs",
