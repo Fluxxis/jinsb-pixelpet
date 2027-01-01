@@ -1,5 +1,5 @@
-// PixelPet tweak.js v2.0 for 34306/jinsb (iOS 27)
-// Full 60 FPS multi-part articulated rig animation engine across all 24 characters.
+// PixelPet tweak.js v2.1 for 34306/jinsb (iOS 27)
+// Native GPU CoreAnimation rig + lightweight 60fps drag/fling physics.
 // Repo: https://github.com/Fluxxis/jinsb-pixelpet
 
 // __EMBEDDED_ASSETS__ (filled by Tools/build_jinsb_source.py)
@@ -29,6 +29,9 @@ const NSUserDefaults = cls("NSUserDefaults");
 const UIDevice = cls("UIDevice");
 const SBMediaController = cls("SBMediaController");
 const SBApp = cls("SpringBoard");
+const CABasicAnimation = cls("CABasicAnimation");
+const CAKeyframeAnimation = cls("CAKeyframeAnimation");
+const CAMediaTimingFunction = cls("CAMediaTimingFunction");
 
 let petWin = null;
 let rootVC = null;
@@ -36,7 +39,6 @@ let rigContainer = null;
 let shadowView = null;
 let fxView = null;
 
-// { partName: { view: UIImageView, baseRect: [x,y,w,h], ax: 0.5, ay: 0.5 } }
 let partNodes = {};
 let imgCache = {};
 let fxCache = {};
@@ -45,8 +47,10 @@ let activeCharId = "animal_cat";
 let currentFx = "";
 let active = true;
 
-let animTimer = null;
 let stateTimer = null;
+let physicsTimer = null;
+let fxTick = 0;
+
 let baseX = 300;
 let baseY = 140;
 let winW = 64;
@@ -57,6 +61,7 @@ let fxTopPad = 30;
 let fxWidth = 38;
 let fxHeight = 28;
 let facingLeft = false;
+let appliedFacingLeft = false;
 
 let lastPrefChar = "";
 let lastPrefPosX = null;
@@ -80,20 +85,25 @@ let tapUntil = 0;
 let notifyUntil = 0;
 let silentHookState = null;
 
-// Cached system state (polled every 0.35s so 60fps loop stays ultra-light)
-let cachedState = "idle";
+// Glide / flight state
+let glideTarget = null;
+let glideStart = null;
+let glideStartAt = 0;
+let glideDurMs = 260;
+
+// Cached system state
+let currentAnimState = "";
 let cachedSilent = false;
 let cachedMusic = false;
 let cachedCharging = false;
 let cachedLowBat = false;
 let cachedNight = false;
 
-// Wander sub-state
-let wanderOffset = 0;
+// Wander state
 let wanderDir = 1;
 let wanderActiveUntil = 0;
 let nextWanderAt = 0;
-let animTick = 0;
+let wanderLastStepAt = 0;
 
 function screenSize() {
   try {
@@ -121,9 +131,7 @@ function findScene() {
         best = s;
       }
     }
-  } catch (e) {
-    log("PixelPet findScene err: " + e);
-  }
+  } catch (e) {}
   return best;
 }
 
@@ -137,7 +145,6 @@ function decodeImage(b64, cache, key) {
     if (img) cache[key] = img;
     return img;
   } catch (e) {
-    log("PixelPet decode err (" + key + "): " + e);
     return null;
   }
 }
@@ -164,6 +171,11 @@ function clampOrigin(x, y) {
   ];
 }
 
+function moveWindowTo(x, y) {
+  if (!petWin) return;
+  petWin.setCenter_([Math.round(x + winW * 0.5), Math.round(y + winH * 0.5)]);
+}
+
 function saveDefaultsPos(x, y) {
   try {
     const ud = NSUserDefaults.standardUserDefaults();
@@ -183,36 +195,134 @@ function loadDefaultsPos() {
   return null;
 }
 
-// Build a CGAffineTransform around pivot (ax, ay) + local offset (dx, dy) + scale (sx, sy) + rotation (ang)
-function posePart(name, dx, dy, ang, sx, sy) {
-  const node = partNodes[name];
-  if (!node) return;
-  const v = node.view;
-  const br = node.baseRect;
-  const pw = br[2];
-  const ph = br[3];
-  // Offset from layer center (0.5, 0.5) to pivot (ax, ay)
-  const px = (node.ax - 0.5) * pw;
-  const py = (node.ay - 0.5) * ph;
-
-  // Set center + bounds directly instead of resetting transform, keeping crisp bounds
-  v.setCenter_([br[0] + pw * 0.5 + dx, br[1] + ph * 0.5 + dy]);
-
-  const c = Math.cos(ang);
-  const s = Math.sin(ang);
-  const a = c * sx;
-  const b = s * sx;
-  const cc = -s * sy;
-  const d = c * sy;
-  // T(px, py) * M * T(-px, -py) translation part:
-  const tx = px - (a * px + cc * py);
-  const ty = py - (b * px + d * py);
-  v.setTransform_([a, b, cc, d, tx, ty]);
+// ---------------- Native GPU CoreAnimation Helpers ----------------
+function addBasicAnim(view, keyPath, fromV, toV, dur, autoreverse, repeat, key) {
+  if (!view || !CABasicAnimation) return;
+  try {
+    const layer = view.layer();
+    if (!layer) return;
+    const anim = CABasicAnimation.animationWithKeyPath_(keyPath);
+    anim.setFromValue_(fromV);
+    anim.setToValue_(toV);
+    anim.setDuration_(dur);
+    anim.setAutoreverses_(!!autoreverse);
+    anim.setRepeatCount_(repeat ? 1e9 : 1);
+    if (CAMediaTimingFunction) {
+      anim.setTimingFunction_(CAMediaTimingFunction.functionWithName_("easeInEaseOut"));
+    }
+    layer.addAnimation_forKey_(anim, key);
+  } catch (e) {}
 }
 
-function resetAllParts() {
-  for (const name of Object.keys(partNodes)) {
-    posePart(name, 0, 0, 0, 1, 1);
+function addKeyframeAnim(view, keyPath, values, dur, repeat, key) {
+  if (!view || !CAKeyframeAnimation) return;
+  try {
+    const layer = view.layer();
+    if (!layer) return;
+    const anim = CAKeyframeAnimation.animationWithKeyPath_(keyPath);
+    anim.setValues_(values);
+    anim.setDuration_(dur);
+    anim.setRepeatCount_(repeat ? 1e9 : 1);
+    layer.addAnimation_forKey_(anim, key);
+  } catch (e) {}
+}
+
+function clearPartAnimations() {
+  try { rigContainer.layer().removeAllAnimations(); } catch (e) {}
+  try { shadowView.layer().removeAllAnimations(); } catch (e) {}
+  for (const k of Object.keys(partNodes)) {
+    try { partNodes[k].view.layer().removeAllAnimations(); } catch (e) {}
+  }
+}
+
+function applyNativeStateAnimation(state) {
+  if (!rigContainer) return;
+  clearPartAnimations();
+
+  const head = partNodes.head ? partNodes.head.view : null;
+  const torso = partNodes.torso ? partNodes.torso.view : null;
+  const armL = partNodes.arm_l ? partNodes.arm_l.view : null;
+  const armR = partNodes.arm_r ? partNodes.arm_r.view : null;
+  const sideL = partNodes.side_l ? partNodes.side_l.view : null;
+  const sideR = partNodes.side_r ? partNodes.side_r.view : null;
+  const legL = partNodes.leg_l ? partNodes.leg_l.view : null;
+  const legR = partNodes.leg_r ? partNodes.leg_r.view : null;
+
+  if (state === "drag") {
+    addBasicAnim(rigContainer, "transform.translation.y", -2, 2, 0.14, true, true, "pp_dragY");
+    addBasicAnim(head, "transform.rotation.z", -0.14, 0.14, 0.16, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.55, 0.25, 0.13, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.55, -0.25, 0.13, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.20, 0.18, 0.15, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", 0.20, -0.18, 0.15, true, true, "pp_sR");
+    addBasicAnim(legL, "transform.rotation.z", -0.38, 0.38, 0.12, true, true, "pp_lL");
+    addBasicAnim(legR, "transform.rotation.z", 0.38, -0.38, 0.12, true, true, "pp_lR");
+    addBasicAnim(shadowView, "transform.scale.x", 0.45, 0.45, 0.5, false, true, "pp_sh");
+  } else if (state === "tap") {
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -18, 0, -6, 0], 0.65, false, "pp_tapJump");
+    addKeyframeAnim(rigContainer, "transform.scale.y", [1.0, 0.88, 1.08, 0.96, 1.0], 0.65, false, "pp_tapSy");
+    addKeyframeAnim(rigContainer, "transform.scale.x", [1.0, 1.10, 0.94, 1.04, 1.0], 0.65, false, "pp_tapSx");
+    addKeyframeAnim(armL, "transform.rotation.z", [0, -0.65, 0], 0.55, false, "pp_aL");
+    addKeyframeAnim(armR, "transform.rotation.z", [0, 0.65, 0], 0.55, false, "pp_aR");
+    addKeyframeAnim(head, "transform.rotation.z", [0, -0.1, 0.1, 0], 0.55, false, "pp_hRot");
+  } else if (state === "notify") {
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -11, 0, -6, 0], 0.55, true, "pp_notY");
+    addBasicAnim(head, "transform.rotation.z", -0.09, 0.09, 0.18, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", 0, -0.35, 0.25, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0, 0.35, 0.25, true, true, "pp_aR");
+  } else if (state === "silent_pout") {
+    // Expressive silent-mode sulking: shivering head, puffed chest, tapping foot
+    addKeyframeAnim(head, "transform.translation.x", [0, -2, 2, -2, 2, 0], 0.28, true, "pp_shiver");
+    addBasicAnim(head, "transform.rotation.z", -0.11, 0.11, 0.42, true, true, "pp_hRot");
+    addBasicAnim(torso, "transform.scale.y", 0.94, 0.99, 0.55, true, true, "pp_tSy");
+    addBasicAnim(armL, "transform.rotation.z", 0.12, 0.22, 0.45, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", -0.12, -0.22, 0.45, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.06, 0.06, 0.42, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", 0.06, -0.06, 0.42, true, true, "pp_sR");
+    addKeyframeAnim(legR, "transform.translation.y", [0, -3, 0, 0], 0.48, true, "pp_tapFoot");
+  } else if (state === "music") {
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -7, 0, -4, 0], 0.56, true, "pp_musY");
+    addBasicAnim(rigContainer, "transform.rotation.z", -0.05, 0.05, 0.56, true, true, "pp_musRot");
+    addBasicAnim(head, "transform.rotation.z", -0.12, 0.12, 0.28, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.35, 0.15, 0.28, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.35, -0.15, 0.28, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.14, 0.14, 0.45, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", -0.14, 0.14, 0.45, true, true, "pp_sR");
+    addBasicAnim(legL, "transform.rotation.z", 0, 0.16, 0.28, true, true, "pp_lL");
+    addBasicAnim(legR, "transform.rotation.z", 0.16, 0, 0.28, true, true, "pp_lR");
+  } else if (state === "charge") {
+    addBasicAnim(rigContainer, "transform.translation.y", -1, -6, 0.9, true, true, "pp_chgY");
+    addBasicAnim(torso, "transform.scale.y", 0.98, 1.03, 0.7, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.rotation.z", -0.05, 0.05, 1.1, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.10, -0.26, 0.9, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.10, 0.26, 0.9, true, true, "pp_aR");
+    addBasicAnim(shadowView, "transform.scale.x", 0.75, 0.92, 0.9, true, true, "pp_sh");
+  } else if (state === "low_battery") {
+    addBasicAnim(torso, "transform.scale.y", 0.95, 0.99, 1.5, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.rotation.z", 0.06, 0.13, 1.5, true, true, "pp_hRot");
+    addBasicAnim(head, "transform.translation.y", 1.5, 3.0, 1.5, true, true, "pp_hY");
+  } else if (state === "sleep") {
+    addBasicAnim(torso, "transform.scale.y", 0.95, 1.0, 1.9, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.rotation.z", 0.07, 0.15, 1.9, true, true, "pp_hRot");
+    addBasicAnim(head, "transform.translation.y", 1.5, 3.5, 1.9, true, true, "pp_hY");
+  } else if (state === "walk") {
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -3.5, 0, -3.5, 0], 0.56, true, "pp_wY");
+    addBasicAnim(head, "transform.rotation.z", -0.05, 0.05, 0.28, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.28, 0.28, 0.28, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.28, -0.28, 0.28, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.10, 0.10, 0.28, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", 0.10, -0.10, 0.28, true, true, "pp_sR");
+    addBasicAnim(legL, "transform.rotation.z", 0.30, -0.30, 0.28, true, true, "pp_lL");
+    addBasicAnim(legR, "transform.rotation.z", -0.30, 0.30, 0.28, true, true, "pp_lR");
+  } else {
+    // Idle breathing + gentle head tilt + hair sway
+    addBasicAnim(torso, "transform.scale.y", 0.975, 1.015, 1.35, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.translation.y", 0.6, -1.0, 1.35, true, true, "pp_hY");
+    addBasicAnim(head, "transform.rotation.z", -0.045, 0.045, 2.2, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.02, -0.08, 1.35, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.02, 0.08, 1.35, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.05, 0.05, 2.0, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", -0.05, 0.05, 2.0, true, true, "pp_sR");
   }
 }
 
@@ -236,7 +346,6 @@ function ensureWindow() {
     rootVC.view().setClipsToBounds_(false);
     petWin.setRootViewController_(rootVC);
 
-    // Soft pixel ground shadow
     shadowView = UIView.alloc().initWithFrame_([8, winH - 6, winW - 16, 6]);
     shadowView.setBackgroundColor_(UIColor.colorWithWhite_alpha_(0.0, 0.28));
     shadowView.setUserInteractionEnabled_(false);
@@ -255,10 +364,11 @@ function ensureWindow() {
     fxView.setUserInteractionEnabled_(false);
     setNearest(fxView);
     rootVC.view().addSubview_(fxView);
+    addBasicAnim(fxView, "transform.translation.y", -1.5, 2.0, 0.75, true, true, "pp_fxFloat");
 
     petWin.setHidden_(false);
     whenGone(petWin, "setHidden:", 1);
-    log("PixelPet v2.0 articulated rig window ready");
+    log("PixelPet v2.1 GPU rig ready");
     return true;
   } catch (e) {
     log("PixelPet ensureWindow err: " + e);
@@ -272,7 +382,6 @@ function rebuildRigLayers(charId) {
   const rig = CHARS_RIG[charId] || CHARS_RIG[CHAR_ORDER[0]];
   if (!rig) return;
 
-  // Clear existing part views
   for (const k of Object.keys(partNodes)) {
     try { partNodes[k].view.removeFromSuperview(); } catch (e) {}
   }
@@ -285,25 +394,29 @@ function rebuildRigLayers(charId) {
     const ph = Math.max(4, p.h * charH);
 
     const iv = UIImageView.alloc().initWithFrame_([px, py, pw, ph]);
-    iv.setContentMode_(0); // exact frame fill so overlaps stay pixel-aligned
+    iv.setContentMode_(0);
     iv.setUserInteractionEnabled_(false);
     setNearest(iv);
 
-    const cacheKey = charId + ":" + p.n;
-    const img = decodeImage(p.b64, imgCache, cacheKey);
+    // Set native CALayer anchorPoint around joint pivot once!
+    try {
+      const layer = iv.layer();
+      if (layer) {
+        layer.setAnchorPoint_([p.ax, p.ay]);
+        layer.setPosition_([px + pw * p.ax, py + ph * p.ay]);
+      }
+    } catch (e) {}
+
+    const img = decodeImage(p.b64, imgCache, charId + ":" + p.n);
     if (img) iv.setImage_(img);
 
     rigContainer.addSubview_(iv);
-    partNodes[p.n] = {
-      view: iv,
-      baseRect: [px, py, pw, ph],
-      ax: p.ax,
-      ay: p.ay,
-    };
+    partNodes[p.n] = { view: iv };
   }
 
   loadedChar = charId;
   activeCharId = charId;
+  currentAnimState = "";
 }
 
 function applyPrefs() {
@@ -352,23 +465,31 @@ function applyPrefs() {
   const fxX = Math.max(0, Math.round((winW - fxWidth) * 0.5) + 4);
   fxView.setFrame_([fxX, 2, fxWidth, fxHeight]);
 
-  // Rebuild parts for new size or new character
-  loadedChar = "";
   rebuildRigLayers(activeCharId);
   petWin.setHidden_(!active);
+  updateStateAndFX();
 }
 
-// ---------------- Flight / Glide Physics ----------------
+// ---------------- Lightweight 60fps Physics Timer (ONLY runs during throw/glide/walk!) ----------------
+function ensurePhysicsTimer() {
+  if (physicsTimer) return;
+  physicsTimer = every(0.016, stepMovement);
+}
+
+function stopPhysicsTimer() {
+  if (physicsTimer) {
+    physicsTimer();
+    physicsTimer = null;
+  }
+}
+
 function stopFlightAnimation() {
   isAnimatingFlight = false;
+  glideTarget = null;
   velX = 0;
   velY = 0;
+  if (currentAnimState !== "walk") stopPhysicsTimer();
 }
-
-let glideTarget = null;
-let glideStart = null;
-let glideStartAt = 0;
-let glideDurMs = 260;
 
 function startGlideTo(tx, ty, durSec) {
   isAnimatingFlight = true;
@@ -376,84 +497,126 @@ function startGlideTo(tx, ty, durSec) {
   glideTarget = [tx, ty];
   glideStartAt = Date.now();
   glideDurMs = Math.max(120, durSec * 1000);
+  ensurePhysicsTimer();
 }
 
 function startThrowPhysics(ivx, ivy) {
   glideTarget = null;
   isAnimatingFlight = true;
-  velX = Math.max(-3400, Math.min(3400, ivx * 1.18));
-  velY = Math.max(-3400, Math.min(3400, ivy * 1.18));
+  velX = Math.max(-3600, Math.min(3600, ivx * 1.25));
+  velY = Math.max(-3600, Math.min(3600, ivy * 1.25));
   lastMoveAt = Date.now();
+  ensurePhysicsTimer();
+  updateStateAndFX();
 }
 
-function stepPhysics(now) {
-  if (!isAnimatingFlight || isDragging) return;
+function stepMovement() {
+  if (!active || !petWin || isDragging) return;
+  const now = Date.now();
 
-  if (glideTarget) {
-    const t = Math.min(1, (now - glideStartAt) / glideDurMs);
-    const inv = 1 - t;
-    const ease = 1 - inv * inv * inv;
-    baseX = glideStart[0] + (glideTarget[0] - glideStart[0]) * ease;
-    baseY = glideStart[1] + (glideTarget[1] - glideStart[1]) * ease;
-    if (t >= 1) {
-      baseX = glideTarget[0];
-      baseY = glideTarget[1];
-      glideTarget = null;
-      isAnimatingFlight = false;
-      saveDefaultsPos(baseX, baseY);
+  if (isAnimatingFlight) {
+    if (glideTarget) {
+      const t = Math.min(1, (now - glideStartAt) / glideDurMs);
+      const inv = 1 - t;
+      const ease = 1 - inv * inv * inv;
+      baseX = glideStart[0] + (glideTarget[0] - glideStart[0]) * ease;
+      baseY = glideStart[1] + (glideTarget[1] - glideStart[1]) * ease;
+      moveWindowTo(baseX, baseY);
+      if (t >= 1) {
+        baseX = glideTarget[0];
+        baseY = glideTarget[1];
+        glideTarget = null;
+        isAnimatingFlight = false;
+        saveDefaultsPos(baseX, baseY);
+        stopPhysicsTimer();
+        updateStateAndFX();
+      }
+      return;
+    }
+
+    const dt = Math.min(0.035, Math.max(0.008, (now - lastMoveAt) / 1000.0));
+    lastMoveAt = now;
+
+    const sz = screenSize();
+    const minX = 4;
+    const maxX = Math.max(minX, sz[0] - winW - 4);
+    const minY = 48;
+    const maxY = Math.max(minY, sz[1] - winH - 28);
+
+    baseX += velX * dt;
+    baseY += velY * dt;
+
+    if (baseX < minX) {
+      baseX = minX;
+      velX = Math.abs(velX) * 0.58;
+    } else if (baseX > maxX) {
+      baseX = maxX;
+      velX = -Math.abs(velX) * 0.58;
+    }
+    if (baseY < minY) {
+      baseY = minY;
+      velY = Math.abs(velY) * 0.58;
+    } else if (baseY > maxY) {
+      baseY = maxY;
+      velY = -Math.abs(velY) * 0.58;
+    }
+
+    const damping = Math.pow(0.032, dt);
+    velX *= damping;
+    velY *= damping;
+
+    if (Math.abs(velX) > 35) setFacingLeft(velX < 0);
+    moveWindowTo(baseX, baseY);
+
+    if (Math.hypot(velX, velY) < 85) {
+      if (pref("snapToEdge")) {
+        const mid = sz[0] * 0.5;
+        const targetX = (baseX + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
+        const clamped = clampOrigin(targetX, baseY);
+        startGlideTo(clamped[0], clamped[1], 0.25);
+      } else {
+        const clamped = clampOrigin(baseX, baseY);
+        baseX = clamped[0];
+        baseY = clamped[1];
+        moveWindowTo(baseX, baseY);
+        isAnimatingFlight = false;
+        saveDefaultsPos(baseX, baseY);
+        stopPhysicsTimer();
+        updateStateAndFX();
+      }
     }
     return;
   }
 
-  const dt = Math.min(0.035, Math.max(0.008, (now - lastMoveAt) / 1000.0));
-  lastMoveAt = now;
-
-  const sz = screenSize();
-  const minX = 4;
-  const maxX = Math.max(minX, sz[0] - winW - 4);
-  const minY = 48;
-  const maxY = Math.max(minY, sz[1] - winH - 28);
-
-  baseX += velX * dt;
-  baseY += velY * dt;
-
-  if (baseX < minX) {
-    baseX = minX;
-    velX = Math.abs(velX) * 0.56;
-  } else if (baseX > maxX) {
-    baseX = maxX;
-    velX = -Math.abs(velX) * 0.56;
-  }
-  if (baseY < minY) {
-    baseY = minY;
-    velY = Math.abs(velY) * 0.56;
-  } else if (baseY > maxY) {
-    baseY = maxY;
-    velY = -Math.abs(velY) * 0.56;
-  }
-
-  const damping = Math.pow(0.028, dt);
-  velX *= damping;
-  velY *= damping;
-
-  if (Math.abs(velX) > 30) {
-    facingLeft = velX < 0;
-  }
-
-  if (Math.hypot(velX, velY) < 75) {
-    if (pref("snapToEdge")) {
-      const mid = sz[0] * 0.5;
-      const targetX = (baseX + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
-      const clamped = clampOrigin(targetX, baseY);
-      startGlideTo(clamped[0], clamped[1], 0.26);
-    } else {
-      const clamped = clampOrigin(baseX, baseY);
-      baseX = clamped[0];
-      baseY = clamped[1];
-      isAnimatingFlight = false;
-      saveDefaultsPos(baseX, baseY);
+  // Smooth walk step
+  if (currentAnimState === "walk" && now < wanderActiveUntil) {
+    const dt = Math.min(0.04, Math.max(0.008, (now - wanderLastStepAt) / 1000.0));
+    wanderLastStepAt = now;
+    const sz = screenSize();
+    baseX += wanderDir * 28.0 * dt;
+    if (baseX < 6) {
+      baseX = 6;
+      wanderDir = 1;
+      setFacingLeft(false);
+    } else if (baseX > sz[0] - winW - 6) {
+      baseX = sz[0] - winW - 6;
+      wanderDir = -1;
+      setFacingLeft(true);
     }
+    moveWindowTo(baseX, baseY);
+  } else {
+    stopPhysicsTimer();
+    updateStateAndFX();
   }
+}
+
+function setFacingLeft(left) {
+  facingLeft = !!left;
+  if (facingLeft === appliedFacingLeft || !rigContainer) return;
+  appliedFacingLeft = facingLeft;
+  try {
+    rigContainer.setTransform_([facingLeft ? -1 : 1, 0, 0, 1, 0, 0]);
+  } catch (e) {}
 }
 
 // ---------------- Touch / Drag / Throw / Tap ----------------
@@ -482,7 +645,6 @@ function setupTouchHooks() {
         stopFlightAnimation();
         isDragging = true;
         dragMoved = false;
-        wanderOffset = 0;
         wanderActiveUntil = 0;
         dragStartTouchX = screenX;
         dragStartTouchY = screenY;
@@ -493,44 +655,51 @@ function setupTouchHooks() {
         lastMoveAt = now;
         velX = 0;
         velY = 0;
+        updateStateAndFX();
       } else if (phase === 1) { // Moved
         const dx = screenX - dragStartTouchX;
         const dy = screenY - dragStartTouchY;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
 
-        const dt = Math.max(0.006, (now - lastMoveAt) / 1000.0);
-        const instVx = (screenX - lastMoveX) / dt;
-        const instVy = (screenY - lastMoveY) / dt;
-        velX = velX * 0.45 + instVx * 0.55;
-        velY = velY * 0.45 + instVy * 0.55;
-        lastMoveX = screenX;
-        lastMoveY = screenY;
-        lastMoveAt = now;
-        if (Math.abs(velX) > 40) facingLeft = velX < 0;
+        const moveDist = Math.hypot(screenX - lastMoveX, screenY - lastMoveY);
+        const dt = Math.max(0.008, (now - lastMoveAt) / 1000.0);
+        // Only overwrite velocity when finger genuinely moved, preventing zero-out on lift!
+        if (moveDist >= 1.0) {
+          const instVx = (screenX - lastMoveX) / dt;
+          const instVy = (screenY - lastMoveY) / dt;
+          velX = velX * 0.35 + instVx * 0.65;
+          velY = velY * 0.35 + instVy * 0.65;
+          lastMoveX = screenX;
+          lastMoveY = screenY;
+          lastMoveAt = now;
+          if (Math.abs(velX) > 45) setFacingLeft(velX < 0);
+        }
 
         const next = clampOrigin(dragStartWinX + dx, dragStartWinY + dy);
         baseX = next[0];
         baseY = next[1];
-        self.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
+        // Single lightweight setCenter_ call per touch frame!
+        moveWindowTo(baseX, baseY);
       } else if (phase === 3 || phase === 4) { // Ended / Cancelled
         isDragging = false;
-        if (now - lastMoveAt > 90) {
-          velX *= 0.25;
-          velY *= 0.25;
+        if (now - lastMoveAt > 110) {
+          velX *= 0.20;
+          velY *= 0.20;
         }
 
         if (dragMoved) {
           const speed = Math.hypot(velX, velY);
-          if (speed > 200) {
+          if (speed > 180) {
             startThrowPhysics(velX, velY);
           } else if (pref("snapToEdge")) {
             const sz = screenSize();
             const mid = sz[0] * 0.5;
             const targetX = (baseX + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
             const snapped = clampOrigin(targetX, baseY);
-            startGlideTo(snapped[0], snapped[1], 0.26);
+            startGlideTo(snapped[0], snapped[1], 0.25);
           } else {
             saveDefaultsPos(baseX, baseY);
+            updateStateAndFX();
           }
         } else if (phase === 3) {
           if (pref("doubleTapNext") && (now - lastTapAt) < 380 && CHAR_ORDER.length > 1) {
@@ -538,21 +707,22 @@ function setupTouchHooks() {
             const idx = CHAR_ORDER.indexOf(activeCharId);
             const nextId = CHAR_ORDER[(idx + 1) % CHAR_ORDER.length];
             activeCharId = nextId;
-            rebuildRigLayers(nextId);
             applyPrefs();
             try { NSUserDefaults.standardUserDefaults().setObject_forKey_(nextId, PREF_CHAR); } catch (e) {}
           } else {
             lastTapAt = now;
           }
-          tapUntil = now + 1000;
+          tapUntil = now + 950;
           try {
             const Gen = cls("UIImpactFeedbackGenerator");
             if (Gen) Gen.alloc().initWithStyle_(0).impactOccurred();
           } catch (e) {}
+          updateStateAndFX();
+        } else {
+          updateStateAndFX();
         }
       }
     } catch (e) {
-      log("PixelPet touch err: " + e);
       isDragging = false;
     }
   });
@@ -565,11 +735,13 @@ function setupSystemHooks() {
       const ok = hook("SBRingerControl", "setRingerMuted:withFeedback:reason:clientType:", (self, orig, muted, fb, reason, ctype) => {
         orig();
         silentHookState = !!muted;
+        updateStateAndFX();
       });
       if (!ok) {
         hook("SBRingerControl", "setRingerMuted:reason:", (self, orig, muted, reason) => {
           orig();
           silentHookState = !!muted;
+          updateStateAndFX();
         });
       }
     }
@@ -580,10 +752,12 @@ function setupSystemHooks() {
       hook("SBVolumeControl", "increaseVolume", (self, orig) => {
         orig();
         notifyUntil = Date.now() + 1300;
+        updateStateAndFX();
       });
       hook("SBVolumeControl", "decreaseVolume", (self, orig) => {
         orig();
         notifyUntil = Date.now() + 1300;
+        updateStateAndFX();
       });
     }
   } catch (e) {}
@@ -593,74 +767,10 @@ function setupSystemHooks() {
       hook("SBNotificationBannerDestination", "postNotificationRequest:forCoalescedNotification:", (self, orig, req, c) => {
         orig();
         notifyUntil = Date.now() + 1600;
+        updateStateAndFX();
       });
     }
   } catch (e) {}
-}
-
-function pollSystemState() {
-  if (!active || !petWin) return;
-
-  // Keep scene alive across lock/unlock
-  try {
-    const s = petWin.windowScene();
-    const lost = !s || Number(s.activationState()) === -1;
-    const hidden = petWin.isHidden();
-    if (lost || hidden) {
-      const other = lost ? findScene() : null;
-      if (other) petWin.setWindowScene_(other);
-      petWin.setHidden_(false);
-    }
-  } catch (e) {}
-
-  // Silent mode
-  if (silentHookState !== null) {
-    cachedSilent = silentHookState;
-  } else {
-    try {
-      if (SBApp) {
-        const app = SBApp.sharedApplication();
-        const rc = (app && app.ringerControl) ? app.ringerControl() : null;
-        if (rc) {
-          try { cachedSilent = !!rc._accessibilityIsRingerMuted(); }
-          catch (e) { try { cachedSilent = !!rc.isRingerMuted(); } catch (e2) {} }
-        }
-      }
-    } catch (e) {}
-  }
-
-  // Music
-  try {
-    const mc = SBMediaController ? SBMediaController.sharedInstance() : null;
-    cachedMusic = mc ? !!mc.isPlaying() : false;
-  } catch (e) { cachedMusic = false; }
-
-  // Battery
-  try {
-    const dev = UIDevice.currentDevice();
-    dev.setBatteryMonitoringEnabled_(true);
-    const st = Number(dev.batteryState());
-    const lvl = Number(dev.batteryLevel());
-    cachedCharging = (st === 2 || st === 3);
-    cachedLowBat = (!cachedCharging && lvl >= 0 && lvl <= 0.20);
-  } catch (e) { cachedCharging = false; cachedLowBat = false; }
-
-  // Night time
-  try {
-    const hr = Number(NSCalendar.currentCalendar().component_fromDate_(32, NSDate.date()));
-    cachedNight = (hr >= 0 && hr < 7);
-  } catch (e) { cachedNight = false; }
-
-  // Wander timer
-  const now = Date.now();
-  if (pref("wander") && !isDragging && !isAnimatingFlight && cachedState === "idle") {
-    if (now > nextWanderAt) {
-      wanderDir = Math.random() < 0.5 ? -1 : 1;
-      facingLeft = wanderDir < 0;
-      wanderActiveUntil = now + 2200;
-      nextWanderAt = now + 7000 + Math.random() * 5000;
-    }
-  }
 }
 
 function resolveState(now) {
@@ -688,25 +798,23 @@ function fxFramesForState(state) {
   return null;
 }
 
-// ---------------- 60 FPS Articulated Animation Frame ----------------
-function animateFrame() {
+function updateStateAndFX() {
   if (!active || !petWin || !rigContainer) return;
-  animTick++;
   const now = Date.now();
-  const t = now / 1000.0;
+  const state = resolveState(now);
 
-  if (isAnimatingFlight) {
-    stepPhysics(now);
+  if (state !== currentAnimState) {
+    currentAnimState = state;
+    applyNativeStateAnimation(state);
+    if (state === "walk") {
+      wanderLastStepAt = now;
+      ensurePhysicsTimer();
+    }
   }
 
-  const state = resolveState(now);
-  cachedState = state;
-
-  // 1. Update emotion speech bubble (~3 fps frame swap + smooth float)
   const frames = fxFramesForState(state);
   if (frames && frames.length) {
-    const frameIdx = Math.floor(t * 3.2) % frames.length;
-    const key = frames[frameIdx];
+    const key = frames[fxTick % frames.length];
     if (key !== currentFx) {
       currentFx = key;
       const fxImg = decodeImage(FX_B64[key], fxCache, key);
@@ -715,185 +823,72 @@ function animateFrame() {
         fxView.setHidden_(false);
       }
     }
-    const fxX = Math.max(0, Math.round((winW - fxWidth) * 0.5) + 4);
-    const fxBob = Math.sin(t * 5.0) * 2.0;
-    fxView.setFrame_([fxX, Math.round(1 + fxBob), fxWidth, fxHeight]);
   } else if (currentFx !== "") {
     currentFx = "";
     fxView.setHidden_(true);
   }
+}
 
-  // 2. Flip container when facing left
+function pollSystemState() {
+  if (!active || !petWin) return;
+  fxTick++;
+
   try {
-    rigContainer.setTransform_([facingLeft ? -1 : 1, 0, 0, 1, 0, 0]);
-  } catch (e) {}
-
-  // 3. Per-part articulated poses (head, torso, arm_l/arm_r, side_l/side_r, leg_l/leg_r)
-  let bodyY = 0;
-  let headY = 0, headAng = 0, headSx = 1, headSy = 1;
-  let torsoY = 0, torsoAng = 0, torsoSx = 1, torsoSy = 1;
-  let armLAng = 0, armRAng = 0, armLY = 0, armRY = 0;
-  let legLAng = 0, legRAng = 0, legLY = 0, legRY = 0;
-  let sideLAng = 0, sideRAng = 0;
-  let shadowScale = 1.0;
-
-  if (state === "drag") {
-    // Flailing arms & kicking legs + tilted body based on throw velocity
-    const spd = Math.sin(t * 22.0);
-    const lean = Math.max(-0.35, Math.min(0.35, velX / 1500.0)) * (facingLeft ? -1 : 1);
-    bodyY = Math.sin(t * 14.0) * 1.5;
-    torsoAng = lean;
-    headAng = -lean * 0.4 + Math.sin(t * 18.0) * 0.10;
-    armLAng = -0.35 + spd * 0.42;
-    armRAng = 0.35 - spd * 0.42;
-    sideLAng = lean * 0.5 + spd * 0.16;
-    sideRAng = lean * 0.5 - spd * 0.16;
-    legLAng = spd * 0.38;
-    legRAng = -spd * 0.38;
-    shadowScale = 0.45;
-  } else if (state === "tap") {
-    // Happy squash & stretch jump with raised arms!
-    const p = Math.max(0, Math.min(1, (tapUntil - now) / 1000.0));
-    const arc = Math.sin((1 - p) * Math.PI);
-    bodyY = -arc * 16.0;
-    torsoSy = 1.0 - Math.sin((1 - p) * Math.PI * 2.0) * 0.08;
-    torsoSx = 2.0 - torsoSy;
-    headY = bodyY * 1.05;
-    headAng = Math.sin(t * 14.0) * 0.08;
-    armLAng = -0.55 * arc;
-    armRAng = 0.55 * arc;
-    sideLAng = -0.18 * arc;
-    sideRAng = 0.18 * arc;
-    legLAng = 0.22 * arc;
-    legRAng = -0.22 * arc;
-    shadowScale = Math.max(0.55, 1.0 - arc * 0.4);
-  } else if (state === "notify") {
-    // Startled hop + head perk
-    const hop = Math.abs(Math.sin(t * 11.0));
-    bodyY = -hop * 10.0;
-    headY = -hop * 1.5;
-    headAng = Math.sin(t * 16.0) * 0.09;
-    armLAng = -0.28 * hop;
-    armRAng = 0.28 * hop;
-    shadowScale = 1.0 - hop * 0.25;
-  } else if (state === "silent_pout") {
-    // Sulking: trembling head shake, crossed/puffed shoulders, stomping foot
-    const tremble = Math.sin(t * 28.0) * 0.05;
-    const puff = 0.5 + 0.5 * Math.sin(t * 4.5);
-    torsoSy = 0.94 + puff * 0.04;
-    torsoSx = 1.04 - puff * 0.02;
-    headAng = Math.sin(t * 7.5) * 0.11 + tremble;
-    headY = 1.5 - puff * 1.5;
-    armLAng = 0.12 + puff * 0.08;
-    armRAng = -0.12 - puff * 0.08;
-    sideLAng = Math.sin(t * 7.5) * 0.06;
-    sideRAng = Math.sin(t * 7.5) * 0.06;
-    // Impatient little foot tap on right leg
-    legRY = -Math.max(0, Math.sin(t * 9.0)) * 2.5;
-  } else if (state === "music") {
-    // Grooving beat: rhythmic bounce, head bob, alternating arms & heel tap
-    const beat = Math.abs(Math.sin(t * 7.2));
-    const sway = Math.sin(t * 3.6);
-    bodyY = -beat * 6.5;
-    torsoAng = sway * 0.06;
-    headAng = sway * 0.11;
-    headY = -beat * 1.5;
-    armLAng = -0.25 + sway * 0.30;
-    armRAng = 0.25 + sway * 0.30;
-    sideLAng = sway * 0.14;
-    sideRAng = sway * 0.14;
-    legLAng = Math.max(0, sway) * 0.15;
-    legRAng = Math.min(0, sway) * 0.15;
-    shadowScale = 1.0 - beat * 0.2;
-  } else if (state === "charge") {
-    // Energized float + gentle pulse
-    const floatY = Math.sin(t * 4.5) * 2.5;
-    const pulse = 1.0 + Math.sin(t * 7.0) * 0.03;
-    bodyY = -2.0 + floatY;
-    torsoSx = pulse;
-    torsoSy = pulse;
-    headAng = Math.sin(t * 2.4) * 0.05;
-    armLAng = -0.18 + Math.sin(t * 4.5) * 0.10;
-    armRAng = 0.18 - Math.sin(t * 4.5) * 0.10;
-    sideLAng = Math.sin(t * 4.5) * 0.08;
-    sideRAng = -Math.sin(t * 4.5) * 0.08;
-    shadowScale = 0.85;
-  } else if (state === "low_battery") {
-    // Exhausted slump: drooping head, heavy slow breath, dangling arms
-    const breath = Math.sin(t * 1.8);
-    torsoSy = 0.96 + breath * 0.025;
-    torsoAng = 0.04;
-    headY = 2.0 + breath * 1.0;
-    headAng = 0.09 + breath * 0.03;
-    armLAng = 0.06 + breath * 0.03;
-    armRAng = -0.06 - breath * 0.03;
-  } else if (state === "sleep") {
-    // Peaceful sleepy nod + slow deep breathing
-    const breath = Math.sin(t * 1.5);
-    torsoSy = 0.96 + breath * 0.03;
-    torsoSx = 1.02 - breath * 0.015;
-    headY = 2.5 + breath * 1.2;
-    headAng = 0.10 + Math.sin(t * 0.9) * 0.04;
-    sideLAng = breath * 0.03;
-    sideRAng = -breath * 0.03;
-  } else if (state === "walk") {
-    // Articulated walk cycle: stepping legs + swinging arms + hair + bounce!
-    const sz = screenSize();
-    const walkStep = Math.sin(t * 10.5);
-    const bounce = Math.abs(walkStep) * 3.0;
-    wanderOffset += wanderDir * 0.45;
-    if (baseX + wanderOffset < 6 || baseX + wanderOffset > sz[0] - winW - 6) {
-      wanderDir *= -1;
-      facingLeft = wanderDir < 0;
+    const s = petWin.windowScene();
+    const lost = !s || Number(s.activationState()) === -1;
+    const hidden = petWin.isHidden();
+    if (lost || hidden) {
+      const other = lost ? findScene() : null;
+      if (other) petWin.setWindowScene_(other);
+      petWin.setHidden_(false);
     }
-    wanderOffset = Math.max(-28, Math.min(28, wanderOffset));
-
-    bodyY = -bounce;
-    headAng = walkStep * 0.05;
-    torsoAng = walkStep * 0.03;
-    armLAng = walkStep * 0.26;
-    armRAng = -walkStep * 0.26;
-    sideLAng = -walkStep * 0.10;
-    sideRAng = walkStep * 0.10;
-    legLAng = -walkStep * 0.28;
-    legRAng = walkStep * 0.28;
-    legLY = Math.max(0, walkStep) * -2.0;
-    legRY = Math.max(0, -walkStep) * -2.0;
-    shadowScale = 1.0 - bounce * 0.05;
-  } else {
-    // Idle: alive breathing, subtle head tilt, gentle hair sway
-    const breath = Math.sin(t * 2.4);
-    const sway = Math.sin(t * 1.4);
-    torsoSy = 0.985 + breath * 0.018;
-    torsoSx = 1.01 - breath * 0.01;
-    headY = -breath * 1.0;
-    headAng = sway * 0.045;
-    armLAng = -0.04 + breath * 0.04;
-    armRAng = 0.04 - breath * 0.04;
-    sideLAng = sway * 0.05;
-    sideRAng = sway * 0.05;
-  }
-
-  // Apply transforms to every present part
-  posePart("torso", 0, bodyY + torsoY, torsoAng, torsoSx, torsoSy);
-  posePart("head",  0, bodyY + headY,  headAng,  headSx,  headSy);
-  posePart("arm_l", 0, bodyY + armLY,  armLAng,  1, 1);
-  posePart("arm_r", 0, bodyY + armRY,  armRAng,  1, 1);
-  posePart("side_l", 0, bodyY + torsoY * 0.5, sideLAng, 1, 1);
-  posePart("side_r", 0, bodyY + torsoY * 0.5, sideRAng, 1, 1);
-  posePart("leg_l", 0, bodyY + legLY,  legLAng,  1, 1);
-  posePart("leg_r", 0, bodyY + legRY,  legRAng,  1, 1);
-
-  try {
-    shadowView.setTransform_([shadowScale, 0, 0, 1, 0, 0]);
   } catch (e) {}
 
-  // Update window origin when wandering or flying
-  if (!isDragging) {
-    const drawX = isAnimatingFlight ? baseX : (baseX + wanderOffset);
-    const clamped = clampOrigin(drawX, baseY);
-    petWin.setFrame_([Math.round(clamped[0]), Math.round(clamped[1]), winW, winH]);
+  if (silentHookState !== null) {
+    cachedSilent = silentHookState;
+  } else {
+    try {
+      if (SBApp) {
+        const app = SBApp.sharedApplication();
+        const rc = (app && app.ringerControl) ? app.ringerControl() : null;
+        if (rc) {
+          try { cachedSilent = !!rc._accessibilityIsRingerMuted(); }
+          catch (e) { try { cachedSilent = !!rc.isRingerMuted(); } catch (e2) {} }
+        }
+      }
+    } catch (e) {}
   }
+
+  try {
+    const mc = SBMediaController ? SBMediaController.sharedInstance() : null;
+    cachedMusic = mc ? !!mc.isPlaying() : false;
+  } catch (e) { cachedMusic = false; }
+
+  try {
+    const dev = UIDevice.currentDevice();
+    dev.setBatteryMonitoringEnabled_(true);
+    const st = Number(dev.batteryState());
+    const lvl = Number(dev.batteryLevel());
+    cachedCharging = (st === 2 || st === 3);
+    cachedLowBat = (!cachedCharging && lvl >= 0 && lvl <= 0.20);
+  } catch (e) { cachedCharging = false; cachedLowBat = false; }
+
+  try {
+    const hr = Number(NSCalendar.currentCalendar().component_fromDate_(32, NSDate.date()));
+    cachedNight = (hr >= 0 && hr < 7);
+  } catch (e) { cachedNight = false; }
+
+  const now = Date.now();
+  if (pref("wander") && !isDragging && !isAnimatingFlight && currentAnimState === "idle") {
+    if (now > nextWanderAt) {
+      wanderDir = Math.random() < 0.5 ? -1 : 1;
+      setFacingLeft(wanderDir < 0);
+      wanderActiveUntil = now + 2200;
+      nextWanderAt = now + 7000 + Math.random() * 5000;
+    }
+  }
+
+  updateStateAndFX();
 }
 
 function startLoops() {
@@ -901,18 +896,15 @@ function startLoops() {
     pollSystemState();
     stateTimer = every(0.35, pollSystemState);
   }
-  if (!animTimer) {
-    animTimer = every(0.016, animateFrame);
-  }
 }
 
 function stopLoops() {
   if (stateTimer) { stateTimer(); stateTimer = null; }
-  if (animTimer) { animTimer(); animTimer = null; }
+  stopPhysicsTimer();
 }
 
 function start() {
-  log("PixelPet v2.0 starting (rigged chars: " + CHAR_ORDER.length + ")");
+  log("PixelPet v2.1 starting (native GPU rig)");
   nextWanderAt = Date.now() + 4000;
   try {
     const savedChar = NSUserDefaults.standardUserDefaults().stringForKey_(PREF_CHAR);
@@ -940,7 +932,7 @@ onSwitch((on) => {
   } else {
     stopFlightAnimation();
     stopLoops();
-    resetAllParts();
+    clearPartAnimations();
   }
 });
 
