@@ -1,5 +1,5 @@
-// PixelPet tweak.js v2.1 for 34306/jinsb (iOS 27)
-// Native GPU CoreAnimation rig + lightweight 60fps drag/fling physics.
+// PixelPet tweak.js v2.2 for 34306/jinsb (iOS 27)
+// VSync CADisplayLink throw physics (with timer fallback) + GPU CoreAnimation articulated rig.
 // Repo: https://github.com/Fluxxis/jinsb-pixelpet
 
 // __EMBEDDED_ASSETS__ (filled by Tools/build_jinsb_source.py)
@@ -26,15 +26,18 @@ const NSData = cls("NSData");
 const NSDate = cls("NSDate");
 const NSCalendar = cls("NSCalendar");
 const NSUserDefaults = cls("NSUserDefaults");
+const NSRunLoop = cls("NSRunLoop");
 const UIDevice = cls("UIDevice");
 const SBMediaController = cls("SBMediaController");
 const SBApp = cls("SpringBoard");
 const CABasicAnimation = cls("CABasicAnimation");
 const CAKeyframeAnimation = cls("CAKeyframeAnimation");
 const CAMediaTimingFunction = cls("CAMediaTimingFunction");
+const CADisplayLink = cls("CADisplayLink");
 
 let petWin = null;
 let rootVC = null;
+let flipView = null;
 let rigContainer = null;
 let shadowView = null;
 let fxView = null;
@@ -49,6 +52,8 @@ let active = true;
 
 let stateTimer = null;
 let physicsTimer = null;
+let displayLink = null;
+let displayTarget = null;
 let fxTick = 0;
 
 let baseX = 300;
@@ -89,7 +94,7 @@ let silentHookState = null;
 let glideTarget = null;
 let glideStart = null;
 let glideStartAt = 0;
-let glideDurMs = 260;
+let glideDurMs = 280;
 
 // Cached system state
 let currentAnimState = "";
@@ -173,7 +178,7 @@ function clampOrigin(x, y) {
 
 function moveWindowTo(x, y) {
   if (!petWin) return;
-  petWin.setCenter_([Math.round(x + winW * 0.5), Math.round(y + winH * 0.5)]);
+  petWin.setFrame_([Math.round(x), Math.round(y), winW, winH]);
 }
 
 function saveDefaultsPos(x, y) {
@@ -211,7 +216,9 @@ function addBasicAnim(view, keyPath, fromV, toV, dur, autoreverse, repeat, key) 
       anim.setTimingFunction_(CAMediaTimingFunction.functionWithName_("easeInEaseOut"));
     }
     layer.addAnimation_forKey_(anim, key);
-  } catch (e) {}
+  } catch (e) {
+    log("PixelPet anim err (" + key + "): " + e);
+  }
 }
 
 function addKeyframeAnim(view, keyPath, values, dur, repeat, key) {
@@ -224,7 +231,9 @@ function addKeyframeAnim(view, keyPath, values, dur, repeat, key) {
     anim.setDuration_(dur);
     anim.setRepeatCount_(repeat ? 1e9 : 1);
     layer.addAnimation_forKey_(anim, key);
-  } catch (e) {}
+  } catch (e) {
+    log("PixelPet kf err (" + key + "): " + e);
+  }
 }
 
 function clearPartAnimations() {
@@ -249,80 +258,79 @@ function applyNativeStateAnimation(state) {
   const legR = partNodes.leg_r ? partNodes.leg_r.view : null;
 
   if (state === "drag") {
-    addBasicAnim(rigContainer, "transform.translation.y", -2, 2, 0.14, true, true, "pp_dragY");
-    addBasicAnim(head, "transform.rotation.z", -0.14, 0.14, 0.16, true, true, "pp_hRot");
-    addBasicAnim(armL, "transform.rotation.z", -0.55, 0.25, 0.13, true, true, "pp_aL");
-    addBasicAnim(armR, "transform.rotation.z", 0.55, -0.25, 0.13, true, true, "pp_aR");
-    addBasicAnim(sideL, "transform.rotation.z", -0.20, 0.18, 0.15, true, true, "pp_sL");
-    addBasicAnim(sideR, "transform.rotation.z", 0.20, -0.18, 0.15, true, true, "pp_sR");
-    addBasicAnim(legL, "transform.rotation.z", -0.38, 0.38, 0.12, true, true, "pp_lL");
-    addBasicAnim(legR, "transform.rotation.z", 0.38, -0.38, 0.12, true, true, "pp_lR");
-    addBasicAnim(shadowView, "transform.scale.x", 0.45, 0.45, 0.5, false, true, "pp_sh");
+    addBasicAnim(rigContainer, "transform.translation.y", -3, 3, 0.14, true, true, "pp_dragY");
+    addBasicAnim(head, "transform.rotation.z", -0.18, 0.18, 0.16, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.65, 0.30, 0.13, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.65, -0.30, 0.13, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.22, 0.22, 0.15, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", 0.22, -0.22, 0.15, true, true, "pp_sR");
+    addBasicAnim(legL, "transform.rotation.z", -0.44, 0.44, 0.12, true, true, "pp_lL");
+    addBasicAnim(legR, "transform.rotation.z", 0.44, -0.44, 0.12, true, true, "pp_lR");
+    addBasicAnim(shadowView, "transform.scale.x", 0.40, 0.40, 0.5, false, true, "pp_sh");
   } else if (state === "tap") {
-    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -18, 0, -6, 0], 0.65, false, "pp_tapJump");
-    addKeyframeAnim(rigContainer, "transform.scale.y", [1.0, 0.88, 1.08, 0.96, 1.0], 0.65, false, "pp_tapSy");
-    addKeyframeAnim(rigContainer, "transform.scale.x", [1.0, 1.10, 0.94, 1.04, 1.0], 0.65, false, "pp_tapSx");
-    addKeyframeAnim(armL, "transform.rotation.z", [0, -0.65, 0], 0.55, false, "pp_aL");
-    addKeyframeAnim(armR, "transform.rotation.z", [0, 0.65, 0], 0.55, false, "pp_aR");
-    addKeyframeAnim(head, "transform.rotation.z", [0, -0.1, 0.1, 0], 0.55, false, "pp_hRot");
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -20, 0, -7, 0], 0.65, false, "pp_tapJump");
+    addKeyframeAnim(rigContainer, "transform.scale.y", [1.0, 0.85, 1.10, 0.94, 1.0], 0.65, false, "pp_tapSy");
+    addKeyframeAnim(rigContainer, "transform.scale.x", [1.0, 1.14, 0.92, 1.05, 1.0], 0.65, false, "pp_tapSx");
+    addKeyframeAnim(armL, "transform.rotation.z", [0, -0.75, 0], 0.55, false, "pp_aL");
+    addKeyframeAnim(armR, "transform.rotation.z", [0, 0.75, 0], 0.55, false, "pp_aR");
+    addKeyframeAnim(head, "transform.rotation.z", [0, -0.14, 0.14, 0], 0.55, false, "pp_hRot");
   } else if (state === "notify") {
-    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -11, 0, -6, 0], 0.55, true, "pp_notY");
-    addBasicAnim(head, "transform.rotation.z", -0.09, 0.09, 0.18, true, true, "pp_hRot");
-    addBasicAnim(armL, "transform.rotation.z", 0, -0.35, 0.25, true, true, "pp_aL");
-    addBasicAnim(armR, "transform.rotation.z", 0, 0.35, 0.25, true, true, "pp_aR");
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -12, 0, -6, 0], 0.55, true, "pp_notY");
+    addBasicAnim(head, "transform.rotation.z", -0.12, 0.12, 0.18, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", 0, -0.42, 0.25, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0, 0.42, 0.25, true, true, "pp_aR");
   } else if (state === "silent_pout") {
-    // Expressive silent-mode sulking: shivering head, puffed chest, tapping foot
-    addKeyframeAnim(head, "transform.translation.x", [0, -2, 2, -2, 2, 0], 0.28, true, "pp_shiver");
-    addBasicAnim(head, "transform.rotation.z", -0.11, 0.11, 0.42, true, true, "pp_hRot");
-    addBasicAnim(torso, "transform.scale.y", 0.94, 0.99, 0.55, true, true, "pp_tSy");
-    addBasicAnim(armL, "transform.rotation.z", 0.12, 0.22, 0.45, true, true, "pp_aL");
-    addBasicAnim(armR, "transform.rotation.z", -0.12, -0.22, 0.45, true, true, "pp_aR");
-    addBasicAnim(sideL, "transform.rotation.z", -0.06, 0.06, 0.42, true, true, "pp_sL");
-    addBasicAnim(sideR, "transform.rotation.z", 0.06, -0.06, 0.42, true, true, "pp_sR");
-    addKeyframeAnim(legR, "transform.translation.y", [0, -3, 0, 0], 0.48, true, "pp_tapFoot");
+    addKeyframeAnim(head, "transform.translation.x", [0, -2.5, 2.5, -2.5, 2.5, 0], 0.28, true, "pp_shiver");
+    addBasicAnim(head, "transform.rotation.z", -0.14, 0.14, 0.40, true, true, "pp_hRot");
+    addBasicAnim(torso, "transform.scale.y", 0.93, 0.99, 0.52, true, true, "pp_tSy");
+    addBasicAnim(armL, "transform.rotation.z", 0.14, 0.26, 0.45, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", -0.14, -0.26, 0.45, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.08, 0.08, 0.40, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", 0.08, -0.08, 0.40, true, true, "pp_sR");
+    addKeyframeAnim(legR, "transform.translation.y", [0, -3.5, 0, 0], 0.46, true, "pp_tapFoot");
   } else if (state === "music") {
-    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -7, 0, -4, 0], 0.56, true, "pp_musY");
-    addBasicAnim(rigContainer, "transform.rotation.z", -0.05, 0.05, 0.56, true, true, "pp_musRot");
-    addBasicAnim(head, "transform.rotation.z", -0.12, 0.12, 0.28, true, true, "pp_hRot");
-    addBasicAnim(armL, "transform.rotation.z", -0.35, 0.15, 0.28, true, true, "pp_aL");
-    addBasicAnim(armR, "transform.rotation.z", 0.35, -0.15, 0.28, true, true, "pp_aR");
-    addBasicAnim(sideL, "transform.rotation.z", -0.14, 0.14, 0.45, true, true, "pp_sL");
-    addBasicAnim(sideR, "transform.rotation.z", -0.14, 0.14, 0.45, true, true, "pp_sR");
-    addBasicAnim(legL, "transform.rotation.z", 0, 0.16, 0.28, true, true, "pp_lL");
-    addBasicAnim(legR, "transform.rotation.z", 0.16, 0, 0.28, true, true, "pp_lR");
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -8, 0, -4, 0], 0.54, true, "pp_musY");
+    addBasicAnim(rigContainer, "transform.rotation.z", -0.07, 0.07, 0.54, true, true, "pp_musRot");
+    addBasicAnim(head, "transform.rotation.z", -0.15, 0.15, 0.27, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.42, 0.20, 0.27, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.42, -0.20, 0.27, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.16, 0.16, 0.44, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", -0.16, 0.16, 0.44, true, true, "pp_sR");
+    addBasicAnim(legL, "transform.rotation.z", 0, 0.20, 0.27, true, true, "pp_lL");
+    addBasicAnim(legR, "transform.rotation.z", 0.20, 0, 0.27, true, true, "pp_lR");
   } else if (state === "charge") {
-    addBasicAnim(rigContainer, "transform.translation.y", -1, -6, 0.9, true, true, "pp_chgY");
-    addBasicAnim(torso, "transform.scale.y", 0.98, 1.03, 0.7, true, true, "pp_tSy");
-    addBasicAnim(head, "transform.rotation.z", -0.05, 0.05, 1.1, true, true, "pp_hRot");
-    addBasicAnim(armL, "transform.rotation.z", -0.10, -0.26, 0.9, true, true, "pp_aL");
-    addBasicAnim(armR, "transform.rotation.z", 0.10, 0.26, 0.9, true, true, "pp_aR");
-    addBasicAnim(shadowView, "transform.scale.x", 0.75, 0.92, 0.9, true, true, "pp_sh");
+    addBasicAnim(rigContainer, "transform.translation.y", -1, -7, 0.85, true, true, "pp_chgY");
+    addBasicAnim(torso, "transform.scale.y", 0.97, 1.04, 0.7, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.rotation.z", -0.07, 0.07, 1.0, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.12, -0.32, 0.85, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.12, 0.32, 0.85, true, true, "pp_aR");
+    addBasicAnim(shadowView, "transform.scale.x", 0.72, 0.92, 0.85, true, true, "pp_sh");
   } else if (state === "low_battery") {
-    addBasicAnim(torso, "transform.scale.y", 0.95, 0.99, 1.5, true, true, "pp_tSy");
-    addBasicAnim(head, "transform.rotation.z", 0.06, 0.13, 1.5, true, true, "pp_hRot");
-    addBasicAnim(head, "transform.translation.y", 1.5, 3.0, 1.5, true, true, "pp_hY");
+    addBasicAnim(torso, "transform.scale.y", 0.94, 0.99, 1.4, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.rotation.z", 0.08, 0.16, 1.4, true, true, "pp_hRot");
+    addBasicAnim(head, "transform.translation.y", 2.0, 4.0, 1.4, true, true, "pp_hY");
   } else if (state === "sleep") {
-    addBasicAnim(torso, "transform.scale.y", 0.95, 1.0, 1.9, true, true, "pp_tSy");
-    addBasicAnim(head, "transform.rotation.z", 0.07, 0.15, 1.9, true, true, "pp_hRot");
-    addBasicAnim(head, "transform.translation.y", 1.5, 3.5, 1.9, true, true, "pp_hY");
+    addBasicAnim(torso, "transform.scale.y", 0.94, 1.0, 1.8, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.rotation.z", 0.08, 0.17, 1.8, true, true, "pp_hRot");
+    addBasicAnim(head, "transform.translation.y", 2.0, 4.2, 1.8, true, true, "pp_hY");
   } else if (state === "walk") {
-    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -3.5, 0, -3.5, 0], 0.56, true, "pp_wY");
-    addBasicAnim(head, "transform.rotation.z", -0.05, 0.05, 0.28, true, true, "pp_hRot");
-    addBasicAnim(armL, "transform.rotation.z", -0.28, 0.28, 0.28, true, true, "pp_aL");
-    addBasicAnim(armR, "transform.rotation.z", 0.28, -0.28, 0.28, true, true, "pp_aR");
-    addBasicAnim(sideL, "transform.rotation.z", -0.10, 0.10, 0.28, true, true, "pp_sL");
-    addBasicAnim(sideR, "transform.rotation.z", 0.10, -0.10, 0.28, true, true, "pp_sR");
-    addBasicAnim(legL, "transform.rotation.z", 0.30, -0.30, 0.28, true, true, "pp_lL");
-    addBasicAnim(legR, "transform.rotation.z", -0.30, 0.30, 0.28, true, true, "pp_lR");
+    addKeyframeAnim(rigContainer, "transform.translation.y", [0, -4.5, 0, -4.5, 0], 0.52, true, "pp_wY");
+    addBasicAnim(head, "transform.rotation.z", -0.07, 0.07, 0.26, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.34, 0.34, 0.26, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.34, -0.34, 0.26, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.12, 0.12, 0.26, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", 0.12, -0.12, 0.26, true, true, "pp_sR");
+    addBasicAnim(legL, "transform.rotation.z", 0.36, -0.36, 0.26, true, true, "pp_lL");
+    addBasicAnim(legR, "transform.rotation.z", -0.36, 0.36, 0.26, true, true, "pp_lR");
   } else {
-    // Idle breathing + gentle head tilt + hair sway
-    addBasicAnim(torso, "transform.scale.y", 0.975, 1.015, 1.35, true, true, "pp_tSy");
-    addBasicAnim(head, "transform.translation.y", 0.6, -1.0, 1.35, true, true, "pp_hY");
-    addBasicAnim(head, "transform.rotation.z", -0.045, 0.045, 2.2, true, true, "pp_hRot");
-    addBasicAnim(armL, "transform.rotation.z", -0.02, -0.08, 1.35, true, true, "pp_aL");
-    addBasicAnim(armR, "transform.rotation.z", 0.02, 0.08, 1.35, true, true, "pp_aR");
-    addBasicAnim(sideL, "transform.rotation.z", -0.05, 0.05, 2.0, true, true, "pp_sL");
-    addBasicAnim(sideR, "transform.rotation.z", -0.05, 0.05, 2.0, true, true, "pp_sR");
+    // Alive idle: visible breathing, head tilt, arm & hair sway
+    addBasicAnim(torso, "transform.scale.y", 0.965, 1.02, 1.25, true, true, "pp_tSy");
+    addBasicAnim(head, "transform.translation.y", 1.2, -1.6, 1.25, true, true, "pp_hY");
+    addBasicAnim(head, "transform.rotation.z", -0.07, 0.07, 2.0, true, true, "pp_hRot");
+    addBasicAnim(armL, "transform.rotation.z", -0.02, -0.12, 1.25, true, true, "pp_aL");
+    addBasicAnim(armR, "transform.rotation.z", 0.02, 0.12, 1.25, true, true, "pp_aR");
+    addBasicAnim(sideL, "transform.rotation.z", -0.07, 0.07, 1.8, true, true, "pp_sL");
+    addBasicAnim(sideR, "transform.rotation.z", -0.07, 0.07, 1.8, true, true, "pp_sR");
   }
 }
 
@@ -352,11 +360,18 @@ function ensureWindow() {
     try { shadowView.layer().setCornerRadius_(3); } catch (e) {}
     rootVC.view().addSubview_(shadowView);
 
-    rigContainer = UIView.alloc().initWithFrame_([0, fxTopPad, winW, charH]);
+    // Separate flip wrapper so horizontal flip never conflicts with rigContainer CoreAnimation!
+    flipView = UIView.alloc().initWithFrame_([0, fxTopPad, winW, charH]);
+    flipView.setBackgroundColor_(UIColor.clearColor());
+    flipView.setUserInteractionEnabled_(false);
+    flipView.setClipsToBounds_(false);
+    rootVC.view().addSubview_(flipView);
+
+    rigContainer = UIView.alloc().initWithFrame_([0, 0, winW, charH]);
     rigContainer.setBackgroundColor_(UIColor.clearColor());
     rigContainer.setUserInteractionEnabled_(false);
     rigContainer.setClipsToBounds_(false);
-    rootVC.view().addSubview_(rigContainer);
+    flipView.addSubview_(rigContainer);
 
     fxView = UIImageView.alloc().initWithFrame_([0, 0, fxWidth, fxHeight]);
     fxView.setContentMode_(1);
@@ -364,11 +379,11 @@ function ensureWindow() {
     fxView.setUserInteractionEnabled_(false);
     setNearest(fxView);
     rootVC.view().addSubview_(fxView);
-    addBasicAnim(fxView, "transform.translation.y", -1.5, 2.0, 0.75, true, true, "pp_fxFloat");
+    addBasicAnim(fxView, "transform.translation.y", -2.0, 2.0, 0.70, true, true, "pp_fxFloat");
 
     petWin.setHidden_(false);
     whenGone(petWin, "setHidden:", 1);
-    log("PixelPet v2.1 GPU rig ready");
+    log("PixelPet v2.2 ready (dl=" + (typeof newClass === "function" && !!CADisplayLink) + ")");
     return true;
   } catch (e) {
     log("PixelPet ensureWindow err: " + e);
@@ -398,7 +413,6 @@ function rebuildRigLayers(charId) {
     iv.setUserInteractionEnabled_(false);
     setNearest(iv);
 
-    // Set native CALayer anchorPoint around joint pivot once!
     try {
       const layer = iv.layer();
       if (layer) {
@@ -459,7 +473,8 @@ function applyPrefs() {
   petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
   petWin.setAlpha_(opacity);
   rootVC.view().setFrame_([0, 0, winW, winH]);
-  rigContainer.setFrame_([0, fxTopPad, charW, charH]);
+  flipView.setFrame_([0, fxTopPad, charW, charH]);
+  rigContainer.setFrame_([0, 0, charW, charH]);
   shadowView.setFrame_([Math.round(charW * 0.16), winH - 6, Math.round(charW * 0.68), 6]);
 
   const fxX = Math.max(0, Math.round((winW - fxWidth) * 0.5) + 4);
@@ -470,17 +485,56 @@ function applyPrefs() {
   updateStateAndFX();
 }
 
-// ---------------- Lightweight 60fps Physics Timer (ONLY runs during throw/glide/walk!) ----------------
+// ---------------- VSync CADisplayLink Physics (falls back to timer) ----------------
 function ensurePhysicsTimer() {
-  if (physicsTimer) return;
+  if (displayLink || physicsTimer) return;
+  if (typeof newClass === "function" && CADisplayLink && NSRunLoop) {
+    try {
+      if (!displayTarget) {
+        const Cls = newClass("JPUPetDisplayTarget", "NSObject", {
+          "onStep:": ["v@:@", () => { stepMovement(); }],
+        });
+        displayTarget = Cls.alloc().init();
+      }
+      displayLink = CADisplayLink.displayLinkWithTarget_selector_(displayTarget, "onStep:");
+      try { displayLink.setPreferredFramesPerSecond_(60); } catch (e) {}
+      displayLink.addToRunLoop_forMode_(NSRunLoop.mainRunLoop(), "kCFRunLoopCommonModes");
+      return;
+    } catch (e) {
+      displayLink = null;
+    }
+  }
   physicsTimer = every(0.016, stepMovement);
 }
 
 function stopPhysicsTimer() {
+  if (displayLink) {
+    try { displayLink.invalidate(); } catch (e) {}
+    displayLink = null;
+  }
   if (physicsTimer) {
     physicsTimer();
     physicsTimer = null;
   }
+}
+
+function resetFlipLean() {
+  if (!flipView) return;
+  try {
+    const sx = facingLeft ? -1 : 1;
+    flipView.setTransform_([sx, 0, 0, 1, 0, 0]);
+  } catch (e) {}
+}
+
+function setFlipAndLean(leanAngle, stretchY) {
+  if (!flipView) return;
+  try {
+    const sx = (facingLeft ? -1 : 1) / stretchY;
+    const sy = stretchY;
+    const c = Math.cos(leanAngle);
+    const s = Math.sin(leanAngle);
+    flipView.setTransform_([c * sx, s * sx, -s * sy, c * sy, 0, 0]);
+  } catch (e) {}
 }
 
 function stopFlightAnimation() {
@@ -488,6 +542,7 @@ function stopFlightAnimation() {
   glideTarget = null;
   velX = 0;
   velY = 0;
+  resetFlipLean();
   if (currentAnimState !== "walk") stopPhysicsTimer();
 }
 
@@ -496,15 +551,16 @@ function startGlideTo(tx, ty, durSec) {
   glideStart = [baseX, baseY];
   glideTarget = [tx, ty];
   glideStartAt = Date.now();
-  glideDurMs = Math.max(120, durSec * 1000);
+  glideDurMs = Math.max(140, durSec * 1000);
   ensurePhysicsTimer();
 }
 
 function startThrowPhysics(ivx, ivy) {
   glideTarget = null;
   isAnimatingFlight = true;
-  velX = Math.max(-3600, Math.min(3600, ivx * 1.25));
-  velY = Math.max(-3600, Math.min(3600, ivy * 1.25));
+  // Cap at 1950 pt/s so motion arcs across the entire screen visibly without frame-skipping
+  velX = Math.max(-1950, Math.min(1950, ivx * 1.05));
+  velY = Math.max(-1950, Math.min(1950, ivy * 1.05));
   lastMoveAt = Date.now();
   ensurePhysicsTimer();
   updateStateAndFX();
@@ -522,11 +578,13 @@ function stepMovement() {
       baseX = glideStart[0] + (glideTarget[0] - glideStart[0]) * ease;
       baseY = glideStart[1] + (glideTarget[1] - glideStart[1]) * ease;
       moveWindowTo(baseX, baseY);
+      setFlipAndLean((glideTarget[0] - baseX) * 0.0025, 1.0);
       if (t >= 1) {
         baseX = glideTarget[0];
         baseY = glideTarget[1];
         glideTarget = null;
         isAnimatingFlight = false;
+        resetFlipLean();
         saveDefaultsPos(baseX, baseY);
         stopPhysicsTimer();
         updateStateAndFX();
@@ -534,7 +592,7 @@ function stepMovement() {
       return;
     }
 
-    const dt = Math.min(0.035, Math.max(0.008, (now - lastMoveAt) / 1000.0));
+    const dt = Math.min(0.025, Math.max(0.006, (now - lastMoveAt) / 1000.0));
     lastMoveAt = now;
 
     const sz = screenSize();
@@ -546,39 +604,49 @@ function stepMovement() {
     baseX += velX * dt;
     baseY += velY * dt;
 
+    let bounced = false;
     if (baseX < minX) {
       baseX = minX;
-      velX = Math.abs(velX) * 0.58;
+      velX = Math.abs(velX) * 0.62;
+      bounced = true;
     } else if (baseX > maxX) {
       baseX = maxX;
-      velX = -Math.abs(velX) * 0.58;
+      velX = -Math.abs(velX) * 0.62;
+      bounced = true;
     }
     if (baseY < minY) {
       baseY = minY;
-      velY = Math.abs(velY) * 0.58;
+      velY = Math.abs(velY) * 0.62;
+      bounced = true;
     } else if (baseY > maxY) {
       baseY = maxY;
-      velY = -Math.abs(velY) * 0.58;
+      velY = -Math.abs(velY) * 0.62;
+      bounced = true;
     }
 
-    const damping = Math.pow(0.032, dt);
+    // Smooth deceleration (~1.1s long graceful glide across screen)
+    const damping = Math.pow(0.09, dt);
     velX *= damping;
     velY *= damping;
 
-    if (Math.abs(velX) > 35) setFacingLeft(velX < 0);
+    if (Math.abs(velX) > 30) facingLeft = velX < 0;
+    const lean = Math.max(-0.34, Math.min(0.34, velX / 1500.0));
+    const stretch = bounced ? 0.88 : Math.min(1.10, 1.0 + Math.hypot(velX, velY) / 16000.0);
+    setFlipAndLean(lean, stretch);
     moveWindowTo(baseX, baseY);
 
-    if (Math.hypot(velX, velY) < 85) {
+    if (Math.hypot(velX, velY) < 70) {
       if (pref("snapToEdge")) {
         const mid = sz[0] * 0.5;
         const targetX = (baseX + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
         const clamped = clampOrigin(targetX, baseY);
-        startGlideTo(clamped[0], clamped[1], 0.25);
+        startGlideTo(clamped[0], clamped[1], 0.28);
       } else {
         const clamped = clampOrigin(baseX, baseY);
         baseX = clamped[0];
         baseY = clamped[1];
         moveWindowTo(baseX, baseY);
+        resetFlipLean();
         isAnimatingFlight = false;
         saveDefaultsPos(baseX, baseY);
         stopPhysicsTimer();
@@ -590,10 +658,10 @@ function stepMovement() {
 
   // Smooth walk step
   if (currentAnimState === "walk" && now < wanderActiveUntil) {
-    const dt = Math.min(0.04, Math.max(0.008, (now - wanderLastStepAt) / 1000.0));
+    const dt = Math.min(0.03, Math.max(0.006, (now - wanderLastStepAt) / 1000.0));
     wanderLastStepAt = now;
     const sz = screenSize();
-    baseX += wanderDir * 28.0 * dt;
+    baseX += wanderDir * 30.0 * dt;
     if (baseX < 6) {
       baseX = 6;
       wanderDir = 1;
@@ -612,11 +680,9 @@ function stepMovement() {
 
 function setFacingLeft(left) {
   facingLeft = !!left;
-  if (facingLeft === appliedFacingLeft || !rigContainer) return;
+  if (facingLeft === appliedFacingLeft || !flipView) return;
   appliedFacingLeft = facingLeft;
-  try {
-    rigContainer.setTransform_([facingLeft ? -1 : 1, 0, 0, 1, 0, 0]);
-  } catch (e) {}
+  resetFlipLean();
 }
 
 // ---------------- Touch / Drag / Throw / Tap ----------------
@@ -663,45 +729,46 @@ function setupTouchHooks() {
 
         const moveDist = Math.hypot(screenX - lastMoveX, screenY - lastMoveY);
         const dt = Math.max(0.008, (now - lastMoveAt) / 1000.0);
-        // Only overwrite velocity when finger genuinely moved, preventing zero-out on lift!
-        if (moveDist >= 1.0) {
+        if (moveDist >= 1.5) {
           const instVx = (screenX - lastMoveX) / dt;
           const instVy = (screenY - lastMoveY) / dt;
-          velX = velX * 0.35 + instVx * 0.65;
-          velY = velY * 0.35 + instVy * 0.65;
+          velX = velX * 0.4 + instVx * 0.6;
+          velY = velY * 0.4 + instVy * 0.6;
           lastMoveX = screenX;
           lastMoveY = screenY;
           lastMoveAt = now;
-          if (Math.abs(velX) > 45) setFacingLeft(velX < 0);
+          if (Math.abs(velX) > 45) facingLeft = velX < 0;
         }
 
         const next = clampOrigin(dragStartWinX + dx, dragStartWinY + dy);
         baseX = next[0];
         baseY = next[1];
-        // Single lightweight setCenter_ call per touch frame!
         moveWindowTo(baseX, baseY);
+        setFlipAndLean(Math.max(-0.26, Math.min(0.26, velX / 1600.0)), 1.04);
       } else if (phase === 3 || phase === 4) { // Ended / Cancelled
         isDragging = false;
         if (now - lastMoveAt > 110) {
-          velX *= 0.20;
-          velY *= 0.20;
+          velX *= 0.25;
+          velY *= 0.25;
         }
 
         if (dragMoved) {
           const speed = Math.hypot(velX, velY);
-          if (speed > 180) {
+          if (speed > 170) {
             startThrowPhysics(velX, velY);
           } else if (pref("snapToEdge")) {
             const sz = screenSize();
             const mid = sz[0] * 0.5;
             const targetX = (baseX + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
             const snapped = clampOrigin(targetX, baseY);
-            startGlideTo(snapped[0], snapped[1], 0.25);
+            startGlideTo(snapped[0], snapped[1], 0.28);
           } else {
+            resetFlipLean();
             saveDefaultsPos(baseX, baseY);
             updateStateAndFX();
           }
         } else if (phase === 3) {
+          resetFlipLean();
           if (pref("doubleTapNext") && (now - lastTapAt) < 380 && CHAR_ORDER.length > 1) {
             lastTapAt = 0;
             const idx = CHAR_ORDER.indexOf(activeCharId);
@@ -719,11 +786,13 @@ function setupTouchHooks() {
           } catch (e) {}
           updateStateAndFX();
         } else {
+          resetFlipLean();
           updateStateAndFX();
         }
       }
     } catch (e) {
       isDragging = false;
+      resetFlipLean();
     }
   });
 }
@@ -904,7 +973,7 @@ function stopLoops() {
 }
 
 function start() {
-  log("PixelPet v2.1 starting (native GPU rig)");
+  log("PixelPet v2.2 starting");
   nextWanderAt = Date.now() + 4000;
   try {
     const savedChar = NSUserDefaults.standardUserDefaults().stringForKey_(PREF_CHAR);
