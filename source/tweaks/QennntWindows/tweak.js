@@ -1,5 +1,5 @@
-// Qennnt Windows 1.1 for 34306/jinsb (iOS 27)
-// Two fingers move inward from opposite edges or corners to keep the open app in a small live window.
+// Qennnt Windows 1.2 for 34306/jinsb (iOS 27)
+// Long-press an app card in the switcher to open that app in a small live window.
 
 const TAG = 0x51574E;
 const BAR_H = 36;
@@ -9,13 +9,9 @@ const HOLD = "buildMenuWithBuilder:";
 const windows = {};
 let active = true;
 let keepStop = null;
-let pinchStop = null;
+let scanStop = null;
 let hooked = false;
-let systemPinch = null;
-let gestureSink = null;
-let pinchTrack = null;
-let pinchFiredAt = 0;
-let sawTwoFingers = false;
+const SWITCHER = ["SBFluidSwitcherItemContainer", "SBReusableSnapshotItemContainer", "SBAppSwitcherPageView", "SBDeckSwitcherItemContainer", "SBAppSwitcherReusableSnapshotView"];
 
 function say(...a) { log("QennntWindows:", ...a); }
 function attempt(what, fn, otherwise) {
@@ -82,27 +78,6 @@ function loadPos(bid) {
   }, null);
 }
 
-function frontBundle() {
-  const sb = cls("UIApplication").sharedApplication();
-  for (const sel of ["_accessibilityFrontMostApplication", "frontMostApplication"]) {
-    const app = attempt(sel, () => has(sb, sel) ? sb.call(sel) : null, null);
-    if (app && has(app, "bundleIdentifier")) {
-      const bid = String(app.bundleIdentifier() || "");
-      if (bid && bid !== "com.apple.springboard") return bid;
-    }
-  }
-  try {
-    const ws = cls("SBMainWorkspace") && cls("SBMainWorkspace").sharedInstance();
-    if (ws && has(ws, "currentApplication")) {
-      const app = ws.currentApplication();
-      if (app && has(app, "bundleIdentifier")) {
-        const bid = String(app.bundleIdentifier() || "");
-        if (bid && bid !== "com.apple.springboard") return bid;
-      }
-    }
-  } catch (e) {}
-  return null;
-}
 function appFor(bid) {
   return attempt("app", () => cls("SBApplicationController").sharedInstance().applicationWithBundleIdentifier_(bid), null);
 }
@@ -320,43 +295,20 @@ function makeDot(parent, bid, rgb, tag) {
   parent.addSubview_(v);
   return v;
 }
-function bundleFromSceneView(view) {
-  let v = view;
-  for (let i = 0; i < 6 && v; i++) {
-    const handle = attempt("sceneHandle", () => has(v, "sceneHandle") ? v.sceneHandle() : null, null);
-    if (handle) {
-      const app = attempt("handleApp", () => has(handle, "application") ? handle.application() : null, null);
-      if (app && has(app, "bundleIdentifier")) {
-        const bid = String(app.bundleIdentifier() || "");
-        if (bid) return bid;
-      }
-    }
-    if (has(v, "application")) {
-      const app = attempt("viewApp", () => v.application(), null);
-      if (app && has(app, "bundleIdentifier")) {
-        const bid = String(app.bundleIdentifier() || "");
-        if (bid) return bid;
-      }
-    }
-    v = attempt("super", () => v.superview(), null);
-  }
-  return frontBundle();
-}
-
 function createWindow(bid, fromSwitcher) {
-  if (!active || !bid || bid === "com.apple.springboard") return;
+  if (!active || !bid || bid === "com.apple.springboard") return false;
   if (windows[bid]) {
     bringFront(windows[bid]);
     if (fromSwitcher) dismissSwitcher();
-    return;
+    return true;
   }
   const maxN = Math.max(1, Number(pref("maxWindows") || 3));
-  if (Object.keys(windows).length >= maxN) { say("window limit"); return; }
+  if (Object.keys(windows).length >= maxN) { say("window limit"); return false; }
 
   const scene = sceneFor(bid);
-  if (!scene) { say("no scene for", bid); return; }
+  if (!scene) { say("no scene for", bid); return false; }
   const content = hostViewFor(scene);
-  if (!content) { say("no host view for", bid); return; }
+  if (!content) { say("no host view for", bid); return false; }
 
   const size = winSize();
   const saved = loadPos(bid);
@@ -432,6 +384,7 @@ function createWindow(bid, fromSwitcher) {
   if (fromSwitcher) dismissSwitcher();
   else goHome();
   say("window", bid, reflow ? "reflow" : "scale");
+  return true;
 }
 
 function closeWindow(bid, kill) {
@@ -454,12 +407,6 @@ function minimizeWindow(bid) {
   item.minimized = !item.minimized;
   layoutItem(item);
 }
-function collapseFront() {
-  const bid = frontBundle();
-  if (!bid) { say("no foreground app"); return; }
-  createWindow(bid, false);
-}
-
 function onPan(sender) {
   const item = itemOf(sender);
   if (!item) return;
@@ -491,228 +438,82 @@ function onTap(sender) {
   else if (tag === TAG + 4) expandWindow(item.bid);
   else if (item.minimized) minimizeWindow(item.bid);
 }
-function pointOf(raw) {
-  if (!raw) return null;
-  return [Number(raw[0]), Number(raw[1])];
-}
-function dist(a, b) {
-  const dx = a[0] - b[0], dy = a[1] - b[1];
-  return Math.sqrt(dx * dx + dy * dy);
-}
-function nearer(point, a, b) {
-  return dist(point, a) <= dist(point, b) ? 0 : 1;
-}
-function pinchPointsFromGesture(sender) {
-  try {
-    if (Number(sender.numberOfTouches()) < 2) return null;
-    const a = pointOf(sender.locationOfTouch_inView_(0, null));
-    const b = pointOf(sender.locationOfTouch_inView_(1, null));
-    if (!a || !b) return null;
-    return [a, b];
-  } catch (e) { return null; }
-}
-function activeTouchPoints(event) {
-  const out = [];
-  try {
-    if (!event || !has(event, "allTouches")) return out;
-    if (has(event, "type") && Number(event.type()) !== 0) return out;
-    for (const touch of asList(event.allTouches())) {
-      const phase = Number(touch.phase());
-      if (phase === 3 || phase === 4) continue;
-      const loc = pointOf(touch.locationInView_(null));
-      if (loc) out.push(loc);
-    }
-  } catch (e) {}
-  return out;
-}
-function beginPinch(points) {
-  if (!points || points.length < 2) return;
-  const a = points[0], b = points[1];
-  pinchTrack = {
-    a, b,
-    mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-    start: dist(a, b)
-  };
-}
-function inwardPinch(points) {
-  if (!pinchTrack || !points || points.length < 2) return false;
-  const start = pinchTrack.start;
-  if (start < 88) return false;
-  const now = dist(points[0], points[1]);
-  if (now > start * 0.74) return false;
-  const map = nearer(points[0], pinchTrack.a, pinchTrack.b) === 0 ? [points[0], points[1]] : [points[1], points[0]];
-  const mid = pinchTrack.mid;
-  const aIn = dist(map[0], mid) <= dist(pinchTrack.a, mid) - 22;
-  const bIn = dist(map[1], mid) <= dist(pinchTrack.b, mid) - 22;
-  return aIn && bIn;
-}
-function finishPinch() {
-  pinchTrack = null;
-  sawTwoFingers = false;
-}
-function collapseFromPinch() {
-  const now = Date.now();
-  if (now - pinchFiredAt < 900) return;
-  pinchFiredAt = now;
-  const bid = frontBundle();
-  say("inward pinch", bid || "none");
-  if (!bid) return;
-  createWindow(bid, false);
-}
-function trackPinchPoints(points, ended) {
-  if (!active) return;
-  if (!points || points.length < 2) {
-    if (ended) finishPinch();
-    return;
+function itemBundle(item) {
+  if (!item) return null;
+  for (const sel of ["bundleIdentifier", "displayIdentifier"]) {
+    if (!has(item, sel)) continue;
+    const bid = String(item.call(sel) || "");
+    if (bid && bid !== "com.apple.springboard") return bid;
   }
-  if (!sawTwoFingers) {
-    sawTwoFingers = true;
-    say("two fingers");
+  return null;
+}
+function bundleFromLayout(layout) {
+  if (!layout) return null;
+  const items = [];
+  if (has(layout, "allItems")) items.push(...asList(layout.allItems()));
+  if (has(layout, "centerItem")) items.push(layout.centerItem());
+  if (has(layout, "itemForLayoutRole:")) {
+    for (const role of [1, 2, 3]) items.push(attempt("role", () => layout.itemForLayoutRole_(role), null));
   }
-  if (!pinchTrack) beginPinch(points);
-  if (inwardPinch(points)) collapseFromPinch();
-  if (ended) finishPinch();
-}
-function onPinch(sender) {
-  try {
-    const state = Number(sender.state());
-    const points = pinchPointsFromGesture(sender);
-    if (state === 1 || state === 2) {
-      if (points) trackPinchPoints(points, false);
-      else if (Number(sender.scale()) > 0 && Number(sender.scale()) < 0.74) collapseFromPinch();
-    } else if (state >= 3) {
-      if (points) trackPinchPoints(points, true);
-      else if (Number(sender.scale()) < 0.74) collapseFromPinch();
-      finishPinch();
-    }
-  } catch (e) { say("pinch", e); }
-}
-function observeEvent(event) {
-  const points = activeTouchPoints(event);
-  let ended = points.length < 2;
-  try {
-    for (const touch of asList(event.allTouches())) {
-      const phase = Number(touch.phase());
-      if (phase === 3 || phase === 4) ended = true;
-    }
-  } catch (e) {}
-  trackPinchPoints(points, ended && points.length < 2);
-}
-function displayIdentity() {
-  return attempt("display", () => {
-    const screen = cls("UIScreen").mainScreen();
-    if (has(screen, "displayConfiguration")) {
-      const cfg = screen.displayConfiguration();
-      if (cfg && has(cfg, "identity")) return cfg.identity();
-    }
-    if (has(screen, "displayIdentity")) return screen.displayIdentity();
-    return null;
-  }, null);
-}
-function gestureManagers() {
-  const out = [];
-  for (const name of ["_UISystemGestureManager", "FBSystemGestureManager", "SBSystemGestureManager"]) {
-    const C = cls(name);
-    if (!C) continue;
-    const mgr = attempt(name, () => C.sharedInstance(), null);
-    if (mgr) out.push(mgr);
+  if (has(layout, "rolesToLayoutItemsMap")) {
+    const map = layout.rolesToLayoutItemsMap();
+    if (map && has(map, "allValues")) items.push(...asList(map.allValues()));
   }
-  return out;
-}
-function installSystemPinch() {
-  if (systemPinch) return;
-  gestureSink = cls("UIView").alloc().initWithFrame_([0, 0, 0, 0]);
-  systemPinch = cls("UIPinchGestureRecognizer").alloc().initWithTarget_action_(gestureSink, HOLD);
-  systemPinch.setCancelsTouchesInView_(0);
-  systemPinch.setDelaysTouchesBegan_(0);
-  try { systemPinch.setDelaysTouchesEnded_(0); } catch (e) {}
-  const identity = displayIdentity();
-  let added = false;
-  for (const mgr of gestureManagers()) {
-    try {
-      if (identity && has(mgr, "addGestureRecognizer:toDisplayWithIdentity:")) {
-        mgr.addGestureRecognizer_toDisplayWithIdentity_(systemPinch, identity);
-        added = true;
-        break;
-      }
-    } catch (e) { say("add pinch", e); }
+  for (const item of items) {
+    const bid = itemBundle(item);
+    if (bid) return bid;
   }
-  say(added ? "system pinch ready" : "system pinch manager missing");
-}
-function removeSystemPinch() {
-  if (!systemPinch) return;
-  const identity = displayIdentity();
-  for (const mgr of gestureManagers()) {
-    try {
-      if (identity && has(mgr, "removeGestureRecognizer:toDisplayWithIdentity:")) {
-        mgr.removeGestureRecognizer_toDisplayWithIdentity_(systemPinch, identity);
-      }
-    } catch (e) {}
-  }
-  systemPinch = null;
+  return null;
 }
 function bundleFromSwitcher(view) {
   let v = view;
-  for (let i = 0; i < 8 && v; i++) {
+  for (let i = 0; i < 10 && v; i++) {
     const layout = attempt("layout", () => has(v, "appLayout") ? v.appLayout() : null, null);
-    if (layout) {
-      const items = attempt("items", () => has(layout, "allItems") ? asList(layout.allItems()) : [], []);
-      for (const it of items) {
-        if (has(it, "bundleIdentifier")) {
-          const bid = String(it.bundleIdentifier() || "");
-          if (bid) return bid;
-        }
-      }
+    const fromLayout = bundleFromLayout(layout);
+    if (fromLayout) return fromLayout;
+    if (has(v, "displayItem")) {
+      const bid = itemBundle(attempt("displayItem", () => v.displayItem(), null));
+      if (bid) return bid;
     }
     for (const sel of ["bundleIdentifier", "applicationBundleIdentifier"]) {
       if (has(v, sel)) {
         const bid = String(v.call(sel) || "");
-        if (bid) return bid;
+        if (bid && bid !== "com.apple.springboard") return bid;
       }
     }
     v = attempt("super", () => v.superview(), null);
   }
   return null;
 }
-function attachPinch(view) {
+function attachHold(view) {
   if (!view || !active) return;
   try {
-    if (bidOf(view)) return;
-    if (view.viewWithTag_(TAG)) return;
-    const pinch = cls("UIPinchGestureRecognizer").alloc().initWithTarget_action_(view, HOLD);
-    pinch.setCancelsTouchesInView_(0);
-    pinch.setDelaysTouchesBegan_(0);
-    view.addGestureRecognizer_(pinch);
-    const markView = cls("UIView").alloc().initWithFrame_([0, 0, 0, 0]);
-    markView.setTag_(TAG);
-    markView.setHidden_(1);
-    markView.setUserInteractionEnabled_(0);
-    view.addSubview_(markView);
-  } catch (e) {}
-}
-function attachHold(view) {
-  if (!view) return;
-  try {
     if (view.viewWithTag_(TAG + 9)) return;
+    view.setUserInteractionEnabled_(1);
     const lp = cls("UILongPressGestureRecognizer").alloc().initWithTarget_action_(view, HOLD);
     lp.setMinimumPressDuration_(0.45);
+    lp.setAllowableMovement_(18);
+    lp.setCancelsTouchesInView_(1);
     view.addGestureRecognizer_(lp);
     const markView = cls("UIView").alloc().initWithFrame_([0, 0, 0, 0]);
     markView.setTag_(TAG + 9);
     markView.setHidden_(1);
+    markView.setUserInteractionEnabled_(0);
     view.addSubview_(markView);
-  } catch (e) {}
+  } catch (e) { say("hold attach", e); }
 }
 function scanGestures() {
   if (!active) return;
-  for (const name of ["SBDeviceApplicationSceneView", "_SBDeviceApplicationSceneView", "SBApplicationSceneView", "_UISceneHostingView", "_UIScenePresentationView"]) {
-    if (!cls(name)) continue;
-    for (const v of views(name)) attachPinch(v);
-  }
-  for (const name of ["SBFluidSwitcherItemContainer", "SBAppSwitcherPageView", "SBDeckSwitcherItemContainer"]) {
+  for (const name of SWITCHER) {
     if (!cls(name)) continue;
     for (const v of views(name)) attachHold(v);
   }
+}
+function openHeldCard(view) {
+  const bid = bundleFromSwitcher(view);
+  say("hold card", bid || "unknown");
+  if (!bid) return false;
+  return createWindow(bid, true);
 }
 function keepAlive() {
   if (!active) return;
@@ -736,61 +537,52 @@ function setupHooks() {
     } catch (e) { say("touch", e); }
     orig();
   });
-  hook("UIApplication", "sendEvent:", (self, orig, event) => {
-    try { if (active) observeEvent(event); } catch (e) {}
-    orig();
-  });
-  hook("UIView", HOLD, (self, orig, sender) => {
+  const onHold = (self, orig, sender) => {
     try {
-      if (sender && has(sender, "scale") && Number(sender.scale()) > 0) {
-        onPinch(sender);
-        return;
-      }
-      if (sender && has(sender, "minimumPressDuration") && Number(sender.state()) === 1) {
-        const bid = bundleFromSwitcher(self);
-        if (bid) { createWindow(bid, true); return; }
+      if (active && sender && has(sender, "minimumPressDuration") && Number(sender.state()) === 1) {
+        if (openHeldCard(self)) return;
       }
       const bid = bidOf(self);
       if (bid && windows[bid]) { bringFront(windows[bid]); if (windows[bid].minimized) minimizeWindow(bid); return; }
     } catch (e) { say("hold", e); }
     orig();
-  });
-  for (const name of ["SBDeviceApplicationSceneView", "_SBDeviceApplicationSceneView", "SBApplicationSceneView"]) {
+  };
+  hook("UIView", HOLD, onHold);
+  for (const name of SWITCHER) {
     if (!cls(name)) continue;
-    hook(name, "didMoveToWindow", (self, orig) => { orig(); attachPinch(self); });
-  }
-  for (const name of ["SBFluidSwitcherItemContainer", "SBAppSwitcherPageView", "SBDeckSwitcherItemContainer"]) {
-    if (!cls(name)) continue;
+    hook(name, HOLD, onHold);
     hook(name, "didMoveToWindow", (self, orig) => { orig(); attachHold(self); });
+    hook(name, "layoutSubviews", (self, orig) => { orig(); attachHold(self); });
+    hook(name, "initWithFrame:", (self, orig) => {
+      const view = orig();
+      attachHold(view || self);
+      return view;
+    });
   }
 }
 
 function startTimers() {
   if (!keepStop) keepStop = every(1.0, keepAlive);
-  if (!pinchStop) pinchStop = every(0.8, scanGestures);
+  if (!scanStop) scanStop = every(0.8, scanGestures);
 }
 function stopTimers() {
   if (keepStop) { keepStop(); keepStop = null; }
-  if (pinchStop) { pinchStop(); pinchStop = null; }
+  if (scanStop) { scanStop(); scanStop = null; }
 }
 
 function start() {
   setupHooks();
-  installSystemPinch();
   startTimers();
   scanGestures();
-  say("1.1 ready");
+  say("1.2 ready");
 }
 
 onSwitch((on) => {
   active = !!on;
   if (!on) {
     stopTimers();
-    removeSystemPinch();
-    finishPinch();
     for (const k of Object.keys(windows)) closeWindow(k, false);
   } else {
-    installSystemPinch();
     startTimers();
     scanGestures();
   }

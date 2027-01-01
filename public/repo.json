@@ -51,12 +51,12 @@
   {
    "id": "com.fluxxis.qennntwindows",
    "name": "Qennnt Windows",
-   "version": "1.1",
+   "version": "1.2",
    "author": "qennnt",
-   "description": "Collapses the open app into a small floating window. Put two fingers apart, from the top and bottom or from opposite corners, and move them toward the center.",
+   "description": "Open the app switcher, hold an app card, and that app opens in a small floating window.",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.qennntwindows-1.1.json",
-   "sha256": "efc372248f5d86d2ef19949ca2d225e12328e13a70d585a5b56e5d1ca1b2747c",
+   "file": "packages/com.fluxxis.qennntwindows-1.2.json",
+   "sha256": "5b6d3a1f4292d04445ea037876861908c7614a9e713c6fb5e895cb29be9c4d23",
    "icon": "icons/com.fluxxis.qennntwindows.png"
   }
  ]

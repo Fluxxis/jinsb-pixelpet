@@ -1,10 +1,10 @@
 {
   "id": "com.fluxxis.qennntwindows",
   "name": "Qennnt Windows",
-  "version": "1.1",
+  "version": "1.2",
   "author": "qennnt",
   "section": "SpringBoard",
-  "description": "Collapses the open app into a small floating window. Put two fingers apart, from the top and bottom or from opposite corners, and move them toward the center.",
+  "description": "Open the app switcher, hold an app card, and that app opens in a small floating window.",
   "prefs": [
     {
       "key": "width",
@@ -26,7 +26,7 @@
     },
     {
       "kind": "note",
-      "title": "Сведи два пальца к центру: сверху и снизу или с противоположных углов. Окно двигается за верхнюю панель. Красная закрывает, жёлтая сворачивает, зелёная открывает на весь экран."
+      "title": "Открой вкладки приложений и зажми карточку. Приложение откроется в окне. Окно двигается за верхнюю панель. Красная закрывает, жёлтая сворачивает, зелёная открывает на весь экран."
     }
   ]
 }
