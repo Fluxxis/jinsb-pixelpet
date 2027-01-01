@@ -1,5 +1,5 @@
-// Qennnt Windows 1.0 for 34306/jinsb (iOS 27)
-// Pinch the open app, or long-press its card in the switcher, to keep it in a small live window.
+// Qennnt Windows 1.1 for 34306/jinsb (iOS 27)
+// Two fingers move inward from opposite edges or corners to keep the open app in a small live window.
 
 const TAG = 0x51574E;
 const BAR_H = 36;
@@ -11,6 +11,11 @@ let active = true;
 let keepStop = null;
 let pinchStop = null;
 let hooked = false;
+let systemPinch = null;
+let gestureSink = null;
+let pinchTrack = null;
+let pinchFiredAt = 0;
+let sawTwoFingers = false;
 
 function say(...a) { log("QennntWindows:", ...a); }
 function attempt(what, fn, otherwise) {
@@ -486,16 +491,165 @@ function onTap(sender) {
   else if (tag === TAG + 4) expandWindow(item.bid);
   else if (item.minimized) minimizeWindow(item.bid);
 }
+function pointOf(raw) {
+  if (!raw) return null;
+  return [Number(raw[0]), Number(raw[1])];
+}
+function dist(a, b) {
+  const dx = a[0] - b[0], dy = a[1] - b[1];
+  return Math.sqrt(dx * dx + dy * dy);
+}
+function nearer(point, a, b) {
+  return dist(point, a) <= dist(point, b) ? 0 : 1;
+}
+function pinchPointsFromGesture(sender) {
+  try {
+    if (Number(sender.numberOfTouches()) < 2) return null;
+    const a = pointOf(sender.locationOfTouch_inView_(0, null));
+    const b = pointOf(sender.locationOfTouch_inView_(1, null));
+    if (!a || !b) return null;
+    return [a, b];
+  } catch (e) { return null; }
+}
+function activeTouchPoints(event) {
+  const out = [];
+  try {
+    if (!event || !has(event, "allTouches")) return out;
+    if (has(event, "type") && Number(event.type()) !== 0) return out;
+    for (const touch of asList(event.allTouches())) {
+      const phase = Number(touch.phase());
+      if (phase === 3 || phase === 4) continue;
+      const loc = pointOf(touch.locationInView_(null));
+      if (loc) out.push(loc);
+    }
+  } catch (e) {}
+  return out;
+}
+function beginPinch(points) {
+  if (!points || points.length < 2) return;
+  const a = points[0], b = points[1];
+  pinchTrack = {
+    a, b,
+    mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+    start: dist(a, b)
+  };
+}
+function inwardPinch(points) {
+  if (!pinchTrack || !points || points.length < 2) return false;
+  const start = pinchTrack.start;
+  if (start < 88) return false;
+  const now = dist(points[0], points[1]);
+  if (now > start * 0.74) return false;
+  const map = nearer(points[0], pinchTrack.a, pinchTrack.b) === 0 ? [points[0], points[1]] : [points[1], points[0]];
+  const mid = pinchTrack.mid;
+  const aIn = dist(map[0], mid) <= dist(pinchTrack.a, mid) - 22;
+  const bIn = dist(map[1], mid) <= dist(pinchTrack.b, mid) - 22;
+  return aIn && bIn;
+}
+function finishPinch() {
+  pinchTrack = null;
+  sawTwoFingers = false;
+}
+function collapseFromPinch() {
+  const now = Date.now();
+  if (now - pinchFiredAt < 900) return;
+  pinchFiredAt = now;
+  const bid = frontBundle();
+  say("inward pinch", bid || "none");
+  if (!bid) return;
+  createWindow(bid, false);
+}
+function trackPinchPoints(points, ended) {
+  if (!active) return;
+  if (!points || points.length < 2) {
+    if (ended) finishPinch();
+    return;
+  }
+  if (!sawTwoFingers) {
+    sawTwoFingers = true;
+    say("two fingers");
+  }
+  if (!pinchTrack) beginPinch(points);
+  if (inwardPinch(points)) collapseFromPinch();
+  if (ended) finishPinch();
+}
 function onPinch(sender) {
   try {
     const state = Number(sender.state());
-    const scale = Number(sender.scale());
-    if ((state === 2 || state === 3) && scale < 0.82) {
-      const bid = bundleFromSceneView(sender.view()) || frontBundle();
-      if (bid) createWindow(bid, false);
-      else say("no foreground app");
+    const points = pinchPointsFromGesture(sender);
+    if (state === 1 || state === 2) {
+      if (points) trackPinchPoints(points, false);
+      else if (Number(sender.scale()) > 0 && Number(sender.scale()) < 0.74) collapseFromPinch();
+    } else if (state >= 3) {
+      if (points) trackPinchPoints(points, true);
+      else if (Number(sender.scale()) < 0.74) collapseFromPinch();
+      finishPinch();
     }
   } catch (e) { say("pinch", e); }
+}
+function observeEvent(event) {
+  const points = activeTouchPoints(event);
+  let ended = points.length < 2;
+  try {
+    for (const touch of asList(event.allTouches())) {
+      const phase = Number(touch.phase());
+      if (phase === 3 || phase === 4) ended = true;
+    }
+  } catch (e) {}
+  trackPinchPoints(points, ended && points.length < 2);
+}
+function displayIdentity() {
+  return attempt("display", () => {
+    const screen = cls("UIScreen").mainScreen();
+    if (has(screen, "displayConfiguration")) {
+      const cfg = screen.displayConfiguration();
+      if (cfg && has(cfg, "identity")) return cfg.identity();
+    }
+    if (has(screen, "displayIdentity")) return screen.displayIdentity();
+    return null;
+  }, null);
+}
+function gestureManagers() {
+  const out = [];
+  for (const name of ["_UISystemGestureManager", "FBSystemGestureManager", "SBSystemGestureManager"]) {
+    const C = cls(name);
+    if (!C) continue;
+    const mgr = attempt(name, () => C.sharedInstance(), null);
+    if (mgr) out.push(mgr);
+  }
+  return out;
+}
+function installSystemPinch() {
+  if (systemPinch) return;
+  gestureSink = cls("UIView").alloc().initWithFrame_([0, 0, 0, 0]);
+  systemPinch = cls("UIPinchGestureRecognizer").alloc().initWithTarget_action_(gestureSink, HOLD);
+  systemPinch.setCancelsTouchesInView_(0);
+  systemPinch.setDelaysTouchesBegan_(0);
+  try { systemPinch.setDelaysTouchesEnded_(0); } catch (e) {}
+  const identity = displayIdentity();
+  let added = false;
+  for (const mgr of gestureManagers()) {
+    try {
+      if (identity && has(mgr, "addGestureRecognizer:toDisplayWithIdentity:")) {
+        mgr.addGestureRecognizer_toDisplayWithIdentity_(systemPinch, identity);
+        added = true;
+        break;
+      }
+    } catch (e) { say("add pinch", e); }
+  }
+  say(added ? "system pinch ready" : "system pinch manager missing");
+}
+function removeSystemPinch() {
+  if (!systemPinch) return;
+  const identity = displayIdentity();
+  for (const mgr of gestureManagers()) {
+    try {
+      if (identity && has(mgr, "removeGestureRecognizer:toDisplayWithIdentity:")) {
+        mgr.removeGestureRecognizer_toDisplayWithIdentity_(systemPinch, identity);
+      }
+    } catch (e) {}
+  }
+  systemPinch = null;
 }
 function bundleFromSwitcher(view) {
   let v = view;
@@ -582,6 +736,10 @@ function setupHooks() {
     } catch (e) { say("touch", e); }
     orig();
   });
+  hook("UIApplication", "sendEvent:", (self, orig, event) => {
+    try { if (active) observeEvent(event); } catch (e) {}
+    orig();
+  });
   hook("UIView", HOLD, (self, orig, sender) => {
     try {
       if (sender && has(sender, "scale") && Number(sender.scale()) > 0) {
@@ -618,17 +776,21 @@ function stopTimers() {
 
 function start() {
   setupHooks();
+  installSystemPinch();
   startTimers();
   scanGestures();
-  say("1.0 ready");
+  say("1.1 ready");
 }
 
 onSwitch((on) => {
   active = !!on;
   if (!on) {
     stopTimers();
+    removeSystemPinch();
+    finishPinch();
     for (const k of Object.keys(windows)) closeWindow(k, false);
   } else {
+    installSystemPinch();
     startTimers();
     scanGestures();
   }
