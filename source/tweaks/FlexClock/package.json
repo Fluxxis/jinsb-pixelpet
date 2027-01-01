@@ -1,9 +1,9 @@
 {
   "id": "local.flexclock",
   "name": "FlexClock",
-  "version": "0.4",
+  "version": "0.5",
   "author": "Lumid, after tr3tol",
-  "description": "Lock screen clock made of pictures: Anime, Pixel, CRT, Sakura and anime girl digit packs with skirts, animated or still.",
+  "description": "Lock screen clock made of pictures: Базовый, Pixel, CRT, Sakura and animated anime girl digit packs with skirts.",
   "section": "Lock Screen",
   "prefs": [
     {
@@ -17,7 +17,7 @@
       "title": "Digits",
       "kind": "choice",
       "options": [
-        "Anime",
+        "Базовый",
         "Pixel",
         "CRT",
         "Sakura",
@@ -30,7 +30,7 @@
         "Gothic",
         "Princess"
       ],
-      "default": "Anime"
+      "default": "Базовый"
     },
     {
       "key": "animation",
