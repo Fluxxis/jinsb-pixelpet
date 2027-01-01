@@ -37,6 +37,49 @@ function paintLines(view, hex) {
  view.setImage_(image.imageWithRenderingMode_(2));
  view.setTintColor_(color(hex));
 }
+function islandFrame(view) {
+ for (const target of [view.window(), null]) {
+  try {
+   const r = view.convertRect_toView_(view.bounds(), target);
+   if (r && Number(r[2]) > 1 && Number(r[3]) > 1) return [Number(r[0]), Number(r[1]), Number(r[2]), Number(r[3])];
+  } catch (e) {}
+ }
+ const b = view.bounds(), screen = view.window().bounds();
+ return [(screen[2] - b[2]) / 2, Number(pref("top")), b[2], b[3]];
+}
+function paintFill(view, restart) {
+ const window = view.window();
+ if (!window) return;
+ let cap = window.viewWithTag_(TAG + 3);
+ if (cap && (!on || restart)) { cap.removeFromSuperview(); cap = null; }
+ const hex = fillHex();
+ const show = on && !opened(view) && hex !== 0x000000;
+ if (!show) { if (cap) cap.setHidden_(true); return; }
+ if (!cap) {
+  cap = cls("UIView").alloc().initWithFrame_([0, 0, 10, 10]);
+  cap.setTag_(TAG + 3);
+  cap.setUserInteractionEnabled_(false);
+  cap.setClipsToBounds_(true);
+  cap.layer().setCornerCurve_("continuous");
+  const lines = cls("UIImageView").alloc().initWithImage_(image);
+  lines.setFrame_([0, 0, 800, 200]);
+  cap.addSubview_(lines);
+  window.addSubview_(cap);
+ }
+ const f = islandFrame(view);
+ cap.setFrame_(f);
+ cap.layer().setCornerRadius_(Math.min(f[2], f[3]) / 2);
+ cap.setBackgroundColor_(color(hex));
+ cap.setOpaque_(true);
+ cap.setHidden_(false);
+ const lines = [...cap.subviews()][0];
+ if (lines) {
+  paintLines(lines, lineHex(hex));
+  lines.setAlpha_(Number(pref("opacity")) / 100);
+  flow(lines.layer());
+ }
+ window.bringSubviewToFront_(cap);
+}
 
 function islands() {
  for (const name of NAMES) { const l = [...views(name)]; if (l.length) return [name, l]; }
@@ -115,7 +158,7 @@ function apply(restart) {
  if (window) {
  idle(window, restart);
  const pill = window.viewWithTag_(TAG + 1);
- if (pill && active) pill.setHidden_(true);
+ if (pill && (active || fillHex() !== 0x000000)) pill.setHidden_(true);
  }
  let box = view.viewWithTag_(TAG);
  if (box && (!on || restart)) { box.removeFromSuperview(); box = null; }
@@ -143,9 +186,10 @@ function apply(restart) {
   overlay.setAlpha_(Number(pref("opacity")) / 100);
  }
  sync(view);
- box.setHidden_(opened(view));
+ box.setHidden_(opened(view) || fill !== 0x000000);
  flow([...box.subviews()][0].layer());
- if (!opened(view)) view.bringSubviewToFront_(box);
+ if (!opened(view) && fill === 0x000000) view.bringSubviewToFront_(box);
+ try { paintFill(view, restart); } catch (e) { log("Island Topo paint:", e); }
  }
  return name;
 }
@@ -158,13 +202,15 @@ for (const cn of NAMES) {
  if (!on) return;
  sync(self);
  const box = self.viewWithTag_(TAG);
+ const custom = fillHex() !== 0x000000;
  if (box) {
-  box.setHidden_(opened(self));
-  if (!opened(self)) self.bringSubviewToFront_(box);
+  box.setHidden_(opened(self) || custom);
+  if (!opened(self) && !custom) self.bringSubviewToFront_(box);
  }
+ try { paintFill(self, false); } catch (e) { log("Island Topo paint:", e); }
  const window = self.window();
  const pill = window && window.viewWithTag_(TAG + 1);
- if (pill && (busy([self]) || opened(self))) pill.setHidden_(true);
+ if (pill && (busy([self]) || opened(self) || custom)) pill.setHidden_(true);
  });
 }
 
@@ -172,7 +218,9 @@ for (const cn of NAMES) {
 const CURTAINS = ["_SBSystemApertureMagiciansCurtainView", "_SBSystemApertureGainMapView", "_SBGainMapView"];
 let hidden = [];
 function curtains() {
- if (!on || !pref("gap")) {
+ const closed = islands()[1].every(v => !opened(v));
+ const hideForColor = fillHex() !== 0x000000 && closed;
+ if (!on || (!pref("gap") && !hideForColor)) {
  for (const v of hidden) v.setHidden_(false);
  hidden = [];
  return;
@@ -197,9 +245,18 @@ const name = apply(true);
 curtains();
 const seen = [];
 for (const v of islands()[1]) { const w = v.window(); if (w && !seen.includes(String(w))) { seen.push(String(w)); dump(w, 0); } }
-log("Island Topo:", name ? "drawing in " + name : "no island view found", device.model, device.system);
+log("Island Topo:", name ? "drawing in " + name : "no island view found", device.model, device.system, "color", pref("color"), fillHex().toString(16));
 onPrefs(() => { log("Island Topo color:", pref("color"), fillHex().toString(16)); apply(true); curtains(); });
-onSwitch(state => { on = state; apply(true); curtains(); });
+onSwitch(state => {
+ on = state;
+ apply(true);
+ curtains();
+ if (!on) for (const view of islands()[1]) {
+  const window = view.window();
+  const cap = window && window.viewWithTag_(TAG + 3);
+  if (cap) cap.removeFromSuperview();
+ }
+});
 every(0.25, () => { apply(false); curtains(); });
 
 // Diagnostics: every visible layer near the camera, in every window of SpringBoard.
