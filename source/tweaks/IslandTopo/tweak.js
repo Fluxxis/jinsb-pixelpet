@@ -53,7 +53,7 @@ function paintFill(view, restart) {
  let cap = window.viewWithTag_(TAG + 3);
  if (cap && (!on || restart)) { cap.removeFromSuperview(); cap = null; }
  const hex = fillHex();
- const show = on && !opened(view) && hex !== 0x000000;
+ const show = on && !opened(view) && !busy([view]) && hex !== 0x000000;
  if (!show) { if (cap) cap.setHidden_(true); return; }
  if (!cap) {
   cap = cls("UIView").alloc().initWithFrame_([0, 0, 10, 10]);
@@ -177,7 +177,7 @@ function apply(restart) {
  view.addSubview_(box);
  }
  const fill = fillHex();
- const painted = !opened(view) && fill !== 0x000000;
+ const painted = !opened(view) && !active && fill !== 0x000000;
  box.setBackgroundColor_(painted ? color(fill) : cls("UIColor").clearColor());
  box.setAlpha_(1);
  const overlay = [...box.subviews()][0];
@@ -186,7 +186,7 @@ function apply(restart) {
   overlay.setAlpha_(Number(pref("opacity")) / 100);
  }
  sync(view);
- box.setHidden_(opened(view) || fill !== 0x000000);
+ box.setHidden_(opened(view) || (fill !== 0x000000 && !active));
  flow([...box.subviews()][0].layer());
  if (!opened(view) && fill === 0x000000) view.bringSubviewToFront_(box);
  try { paintFill(view, restart); } catch (e) { log("Island Topo paint:", e); }
@@ -204,7 +204,7 @@ for (const cn of NAMES) {
  const box = self.viewWithTag_(TAG);
  const custom = fillHex() !== 0x000000;
  if (box) {
-  box.setHidden_(opened(self) || custom);
+  box.setHidden_(opened(self) || (custom && !busy([self])));
   if (!opened(self) && !custom) self.bringSubviewToFront_(box);
  }
  try { paintFill(self, false); } catch (e) { log("Island Topo paint:", e); }
@@ -218,8 +218,9 @@ for (const cn of NAMES) {
 const CURTAINS = ["_SBSystemApertureMagiciansCurtainView", "_SBSystemApertureGainMapView", "_SBGainMapView"];
 let hidden = [];
 function curtains() {
- const closed = islands()[1].every(v => !opened(v));
- const hideForColor = fillHex() !== 0x000000 && closed;
+ const list = islands()[1];
+ const idle = list.length && list.every(v => !opened(v)) && !busy(list);
+ const hideForColor = fillHex() !== 0x000000 && idle;
  if (!on || (!pref("gap") && !hideForColor)) {
  for (const v of hidden) v.setHidden_(false);
  hidden = [];
