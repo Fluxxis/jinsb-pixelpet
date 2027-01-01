@@ -1,10 +1,10 @@
-// Qennnt Windows 1.6 for 34306/jinsb (iOS 27)
+// Qennnt Windows 1.7 for 34306/jinsb (iOS 27)
 // Hold an app card in the switcher to open that app in a small live window.
 
 const TAG = 0x51574E;
 const BAR_H = 36;
 const GRIP = 28;
-const WIN_LEVEL = 950;
+const WIN_LEVEL = 1000000;
 const DOWN = "updateUserActivityState:";
 const HOLD = "buildMenuWithBuilder:";
 const windows = {};
@@ -566,7 +566,7 @@ function retryHost(bid, left) {
     if (hosted) item.sceneVC = hosted.vc;
     attachContent(item, content);
     item.live = true;
-    attachKeyboard(item);
+    try { attachKeyboard(item); } catch (e) { say("keyboard", e); }
     say("host ready", bid);
     return;
   }
@@ -604,14 +604,11 @@ function openWindow(bid, fromSwitcher, knownScene, card) {
   const scene = unwrapScene(knownScene) || sceneFor(bid);
   if (!scene) say("no scene for", bid);
   else say("scene", bid, sceneIdOf(scene) || "yes");
-  if (scene) setSceneLive(scene, true, screenSize());
   const size = winSize();
-  const hosted = scene ? sceneViewFor(scene, [size[0], Math.max(1, size[1] - BAR_H)]) : null;
-  let content = hosted ? hosted.view : (scene ? hostViewFor(scene, bid) : hostViewFor(null, bid));
-  let live = !!content;
-  if (!content) content = snapshotCard(card);
+  let content = snapshotCard(card);
+  let live = false;
   if (!content) say("no host view yet", bid);
-  else if (!live) say("card snapshot", bid);
+  else say("card snapshot", bid);
 
   const saved = loadPos(bid);
   const n = Object.keys(windows).length;
@@ -681,18 +678,16 @@ function openWindow(bid, fromSwitcher, knownScene, card) {
   const reflow = !!(settings && has(settings, "setFrame:"));
   const item = {
     bid, scene, content, win, root, rootVC, bar, title, close, min, full, grip,
-    sceneVC: hosted ? hosted.vc : null,
+    sceneVC: null,
     x: pos[0], y: pos[1], w: size[0], h: size[1], minimized: false, reflow, live
   };
   windows[bid] = item;
-  if (scene) setSceneLive(scene, true, null);
   layoutItem(item);
   win.setHidden_(0);
-  if (live) attachKeyboard(item);
-  if (!live) after(0.15, () => retryHost(bid, 12));
+  say("window", bid, content ? "shown" : "waiting");
+  after(0.05, () => retryHost(bid, 12));
   if (fromSwitcher) after(0.35, dismissSwitcher);
   else goHome();
-  say("window", bid, content ? (reflow ? "reflow" : "scale") : "waiting");
   return true;
 }
 
@@ -888,7 +883,10 @@ function keepAlive() {
 
 function setupHooks() {
   if (hooked) return;
-  hooked = true;
+  hook("UIWindow", "sendEvent:", (self, orig, event) => {
+    try { watchSwitcherTouch(self, event); } catch (e) { say("touch watch", e); }
+    orig();
+  });
   hook("UIView", DOWN, (self, orig, sender) => {
     try {
       const bid = bidOf(self);
@@ -914,12 +912,10 @@ function setupHooks() {
     if (ourWindow(window)) return 0;
     return orig();
   };
-  if (cls("SBKeyboardFocusCoordinator")) hook("SBKeyboardFocusCoordinator", "shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:", keepKeyboard);
-  if (cls("SpringBoard")) hook("SpringBoard", "_systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:", keepKeyboard);
-  hook("UIWindow", "sendEvent:", (self, orig, event) => {
-    try { watchSwitcherTouch(self, event); } catch (e) { say("touch watch", e); }
-    orig();
-  });
+  try {
+    if (cls("SBKeyboardFocusCoordinator")) hook("SBKeyboardFocusCoordinator", "shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:", keepKeyboard);
+    if (cls("SpringBoard")) hook("SpringBoard", "_systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:", keepKeyboard);
+  } catch (e) { say("keyboard hook", e); }
   for (const name of SWITCHER) {
     if (!cls(name)) continue;
     hook(name, HOLD, onHold);
@@ -931,6 +927,7 @@ function setupHooks() {
       return view;
     });
   }
+  hooked = true;
 }
 
 function startTimers() {
@@ -946,7 +943,7 @@ function start() {
   setupHooks();
   startTimers();
   scanGestures();
-  say("1.6 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
+  say("1.7 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
 }
 
 onSwitch((on) => {
