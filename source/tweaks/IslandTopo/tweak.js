@@ -17,9 +17,17 @@ const COLORS = {
  "Слива": 0x4A148C, "Неон": 0x39FF14
 };
 const color = (hex, a = 1) => cls("UIColor").colorWithRed_green_blue_alpha_((hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255, a);
+const COLOR_NAMES = Object.keys(COLORS);
 function fillHex() {
- const name = String(pref("color") || "Чёрный");
- return COLORS[name] != null ? COLORS[name] : 0x000000;
+ const raw = pref("color");
+ let name = "Чёрный";
+ if (typeof raw === "number" && COLOR_NAMES[raw]) name = COLOR_NAMES[raw];
+ else {
+  const text = String(raw == null ? "Чёрный" : raw);
+  if (COLORS[text] != null) name = text;
+  else if (/^\d+$/.test(text) && COLOR_NAMES[Number(text)]) name = COLOR_NAMES[Number(text)];
+ }
+ return COLORS[name];
 }
 function lineHex(fill) {
  const r = fill >> 16 & 255, g = fill >> 8 & 255, b = fill & 255;
@@ -57,15 +65,18 @@ function idle(window, restart) {
  pill.setTag_(TAG + 1);
  pill.setUserInteractionEnabled_(false);
  pill.setClipsToBounds_(true);
- const fill = fillHex();
- pill.setBackgroundColor_(color(fill));
  const lines = cls("UIImageView").alloc().initWithImage_(image);
- paintLines(lines, lineHex(fill));
  lines.setFrame_([0, 0, 800, 200]);
- lines.setAlpha_(Number(pref("opacity")) / 100);
  pill.addSubview_(lines);
  window.insertSubview_atIndex_(pill, 0);
  log("idle capsule added, window hidden:", window.isHidden(), "alpha:", window.alpha());
+ }
+ const fill = fillHex();
+ pill.setBackgroundColor_(color(fill));
+ const idleLines = [...pill.subviews()][0];
+ if (idleLines) {
+  paintLines(idleLines, lineHex(fill));
+  idleLines.setAlpha_(Number(pref("opacity")) / 100);
  }
  pill.setFrame_([(screen[2] - w) / 2, Number(pref("top")), w, h]);
  pill.layer().setCornerRadius_(h / 2);
@@ -122,9 +133,15 @@ function apply(restart) {
  box.addSubview_(lines);
  view.addSubview_(box);
  }
+ const fill = fillHex();
+ const painted = !opened(view) && fill !== 0x000000;
+ box.setBackgroundColor_(painted ? color(fill) : cls("UIColor").clearColor());
+ box.setAlpha_(1);
  const overlay = [...box.subviews()][0];
- if (overlay) overlay.setTintColor_(color(!active && !opened(view) ? lineHex(fillHex()) : 0xFFFFFF));
- box.setAlpha_(Number(pref("opacity")) / 100);
+ if (overlay) {
+  paintLines(overlay, painted ? lineHex(fill) : 0xFFFFFF);
+  overlay.setAlpha_(Number(pref("opacity")) / 100);
+ }
  sync(view);
  box.setHidden_(opened(view));
  flow([...box.subviews()][0].layer());
@@ -141,7 +158,10 @@ for (const cn of NAMES) {
  if (!on) return;
  sync(self);
  const box = self.viewWithTag_(TAG);
- if (box) box.setHidden_(opened(self));
+ if (box) {
+  box.setHidden_(opened(self));
+  if (!opened(self)) self.bringSubviewToFront_(box);
+ }
  const window = self.window();
  const pill = window && window.viewWithTag_(TAG + 1);
  if (pill && (busy([self]) || opened(self))) pill.setHidden_(true);
@@ -178,7 +198,7 @@ curtains();
 const seen = [];
 for (const v of islands()[1]) { const w = v.window(); if (w && !seen.includes(String(w))) { seen.push(String(w)); dump(w, 0); } }
 log("Island Topo:", name ? "drawing in " + name : "no island view found", device.model, device.system);
-onPrefs(() => { apply(true); curtains(); });
+onPrefs(() => { log("Island Topo color:", pref("color"), fillHex().toString(16)); apply(true); curtains(); });
 onSwitch(state => { on = state; apply(true); curtains(); });
 every(0.25, () => { apply(false); curtains(); });
 
