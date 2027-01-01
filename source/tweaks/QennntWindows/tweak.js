@@ -1,5 +1,5 @@
-// Qennnt Windows 1.2 for 34306/jinsb (iOS 27)
-// Long-press an app card in the switcher to open that app in a small live window.
+// Qennnt Windows 1.3 for 34306/jinsb (iOS 27)
+// Hold an app card in the switcher to open that app in a small live window.
 
 const TAG = 0x51574E;
 const BAR_H = 36;
@@ -11,6 +11,8 @@ let active = true;
 let keepStop = null;
 let scanStop = null;
 let hooked = false;
+let press = null;
+let pressGen = 0;
 const SWITCHER = ["SBFluidSwitcherItemContainer", "SBReusableSnapshotItemContainer", "SBAppSwitcherPageView", "SBDeckSwitcherItemContainer", "SBAppSwitcherReusableSnapshotView"];
 
 function say(...a) { log("QennntWindows:", ...a); }
@@ -108,19 +110,40 @@ function sceneManager() {
   } catch (e) {}
   return null;
 }
+function sceneIdOf(scene) {
+  if (!scene) return "";
+  for (const sel of ["identifier", "sceneIdentifier", "identity"]) {
+    if (!has(scene, sel)) continue;
+    const value = attempt(sel, () => scene.call(sel), null);
+    if (!value) continue;
+    if (typeof value === "string") return value;
+    if (has(value, "identifier")) return String(value.identifier() || "");
+    return String(value);
+  }
+  return "";
+}
 function sceneFor(bid) {
   const fromApp = sceneFromApp(appFor(bid));
   if (fromApp) return fromApp;
   const mgr = sceneManager();
   if (!mgr) return null;
-  if (has(mgr, "sceneWithIdentifier:")) {
-    const direct = attempt("sceneWithIdentifier", () => mgr.sceneWithIdentifier_(bid), null);
+  for (const sel of ["sceneWithIdentifier:", "sceneFromIdentity:", "existingSceneWithIdentifier:"]) {
+    if (!has(mgr, sel)) continue;
+    const direct = attempt(sel, () => mgr.call(sel, bid), null);
+    if (direct && has(direct, "scene")) return direct.scene() || direct;
     if (direct) return direct;
+  }
+  if (has(mgr, "existingSceneHandleForSceneIdentifier:")) {
+    const handle = attempt("handleId", () => mgr.existingSceneHandleForSceneIdentifier_(bid), null);
+    if (handle && has(handle, "scene") && handle.scene()) return handle.scene();
   }
   const scenes = attempt("allScenes", () => has(mgr, "allScenes") ? asList(mgr.allScenes()) : [], []);
   for (const scene of scenes) {
-    const sid = attempt("sid", () => has(scene, "identifier") ? String(scene.identifier() || "") : "", "");
+    const sid = sceneIdOf(scene);
     if (sid && sid.indexOf(bid) >= 0) return scene;
+    const handle = attempt("sceneHandle", () => has(scene, "sceneHandle") ? scene.sceneHandle() : null, null);
+    const app = handle && has(handle, "application") ? attempt("handleApp", () => handle.application(), null) : null;
+    if (app && has(app, "bundleIdentifier") && String(app.bundleIdentifier()) === bid) return scene;
   }
   return null;
 }
@@ -295,7 +318,44 @@ function makeDot(parent, bid, rgb, tag) {
   parent.addSubview_(v);
   return v;
 }
+function placeholder(bid, w, h) {
+  const label = cls("UILabel").alloc().initWithFrame_([12, BAR_H + 16, Math.max(40, w - 24), 48]);
+  label.setTextAlignment_(1);
+  label.setTextColor_(cls("UIColor").whiteColor());
+  label.setNumberOfLines_(2);
+  label.setText_("Opening " + bid);
+  label.setTag_(TAG + 8);
+  return label;
+}
+function attachContent(item, content) {
+  if (!item || !content) return;
+  item.content = content;
+  content.setUserInteractionEnabled_(1);
+  mark(content, item.bid);
+  item.root.insertSubview_atIndex_(content, 0);
+  const wait = item.root.viewWithTag_(TAG + 8);
+  if (wait) wait.removeFromSuperview();
+  layoutItem(item);
+}
+function retryHost(bid, left) {
+  const item = windows[bid];
+  if (!item || item.content || left <= 0) return;
+  if (!item.scene) item.scene = sceneFor(bid);
+  if (!item.scene) { after(0.25, () => retryHost(bid, left - 1)); return; }
+  setSceneLive(item.scene, true, screenSize());
+  const content = hostViewFor(item.scene);
+  if (content) { attachContent(item, content); say("host ready", bid); return; }
+  after(0.25, () => retryHost(bid, left - 1));
+}
 function createWindow(bid, fromSwitcher) {
+  try {
+    return openWindow(bid, fromSwitcher);
+  } catch (e) {
+    say("create", bid, e);
+    return false;
+  }
+}
+function openWindow(bid, fromSwitcher) {
   if (!active || !bid || bid === "com.apple.springboard") return false;
   if (windows[bid]) {
     bringFront(windows[bid]);
@@ -306,9 +366,10 @@ function createWindow(bid, fromSwitcher) {
   if (Object.keys(windows).length >= maxN) { say("window limit"); return false; }
 
   const scene = sceneFor(bid);
-  if (!scene) { say("no scene for", bid); return false; }
-  const content = hostViewFor(scene);
-  if (!content) { say("no host view for", bid); return false; }
+  if (!scene) say("no scene for", bid);
+  if (scene) setSceneLive(scene, true, screenSize());
+  const content = scene ? hostViewFor(scene) : null;
+  if (!content) say("no host view yet", bid);
 
   const size = winSize();
   const saved = loadPos(bid);
@@ -318,7 +379,7 @@ function createWindow(bid, fromSwitcher) {
   const empty = cls("UIWindow").alloc();
   const win = uiScene ? empty.initWithWindowScene_(uiScene) : empty.initWithFrame_([pos[0], pos[1], size[0], size[1]]);
   win.setFrame_([pos[0], pos[1], size[0], size[1]]);
-  win.setWindowLevel_(1200);
+  win.setWindowLevel_(1000000);
   win.setBackgroundColor_(cls("UIColor").clearColor());
   win.setOpaque_(0);
   win.setClipsToBounds_(0);
@@ -360,9 +421,13 @@ function createWindow(bid, fromSwitcher) {
   const resize = cls("UIPanGestureRecognizer").alloc().initWithTarget_action_(grip, DOWN);
   grip.addGestureRecognizer_(resize);
 
-  content.setUserInteractionEnabled_(1);
-  mark(content, bid);
-  root.addSubview_(content);
+  if (content) {
+    content.setUserInteractionEnabled_(1);
+    mark(content, bid);
+    root.addSubview_(content);
+  } else {
+    root.addSubview_(placeholder(bid, size[0], size[1]));
+  }
   root.addSubview_(bar);
   bar.addSubview_(title);
   const close = makeDot(bar, bid, [1, 0.35, 0.35], TAG + 2);
@@ -370,20 +435,21 @@ function createWindow(bid, fromSwitcher) {
   const full = makeDot(bar, bid, [0.3, 0.82, 0.4], TAG + 4);
   root.addSubview_(grip);
 
-  const settings = mutableSettings(scene);
+  const settings = scene ? mutableSettings(scene) : null;
   const reflow = !!(settings && has(settings, "setFrame:"));
   const item = {
     bid, scene, content, win, root, bar, title, close, min, full, grip,
     x: pos[0], y: pos[1], w: size[0], h: size[1], minimized: false, reflow
   };
   windows[bid] = item;
-  setSceneLive(scene, true, reflow ? [size[0], size[1] - BAR_H] : screenSize());
+  if (scene) setSceneLive(scene, true, reflow ? [size[0], size[1] - BAR_H] : screenSize());
   layoutItem(item);
   win.setHidden_(0);
   try { win.makeKeyAndVisible(); } catch (e) {}
+  if (!content) retryHost(bid, 8);
   if (fromSwitcher) dismissSwitcher();
   else goHome();
-  say("window", bid, reflow ? "reflow" : "scale");
+  say("window", bid, content ? (reflow ? "reflow" : "scale") : "waiting");
   return true;
 }
 
@@ -438,6 +504,14 @@ function onTap(sender) {
   else if (tag === TAG + 4) expandWindow(item.bid);
   else if (item.minimized) minimizeWindow(item.bid);
 }
+function bidFromText(text) {
+  const all = String(text || "").match(/[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+/g) || [];
+  for (const bid of all) {
+    if (bid === "com.apple.springboard") continue;
+    if (appFor(bid)) return bid;
+  }
+  return null;
+}
 function itemBundle(item) {
   if (!item) return null;
   for (const sel of ["bundleIdentifier", "displayIdentifier"]) {
@@ -463,14 +537,25 @@ function bundleFromLayout(layout) {
     const bid = itemBundle(item);
     if (bid) return bid;
   }
-  return null;
+  return bidFromText(attempt("layoutText", () => layout.description(), ""));
+}
+function switcherClass(view) {
+  const n = attempt("class", () => String(view.call("class") || ""), "");
+  return /Switcher|AppSwitcher/.test(n);
 }
 function bundleFromSwitcher(view) {
   let v = view;
+  let card = false;
   for (let i = 0; i < 10 && v; i++) {
+    if (switcherClass(v)) card = true;
     const layout = attempt("layout", () => has(v, "appLayout") ? v.appLayout() : null, null);
+    if (layout) card = true;
     const fromLayout = bundleFromLayout(layout);
     if (fromLayout) return fromLayout;
+    if (card) {
+      const fromText = bidFromText(attempt("viewText", () => v.description(), ""));
+      if (fromText) return fromText;
+    }
     if (has(v, "displayItem")) {
       const bid = itemBundle(attempt("displayItem", () => v.displayItem(), null));
       if (bid) return bid;
@@ -515,6 +600,38 @@ function openHeldCard(view) {
   if (!bid) return false;
   return createWindow(bid, true);
 }
+function cancelPress() {
+  press = null;
+  pressGen += 1;
+}
+function watchSwitcherTouch(win, event) {
+  if (!active || !event || !has(event, "allTouches")) return;
+  const touches = asList(event.allTouches());
+  if (touches.length !== 1) { if (press) cancelPress(); return; }
+  const touch = touches[0];
+  const phase = Number(touch.phase());
+  const loc = touch.locationInView_(win);
+  const x = Number(loc[0]), y = Number(loc[1]);
+  if (phase === 0) {
+    const hit = attempt("hit", () => win.hitTest_withEvent_(loc, event), null);
+    const bid = bundleFromSwitcher(hit);
+    if (!bid) { cancelPress(); return; }
+    const gen = ++pressGen;
+    press = { bid, x, y, gen };
+    say("card touch", bid);
+    after(0.42, () => {
+      if (!press || press.gen !== gen) return;
+      const held = press.bid;
+      press = null;
+      say("held", held);
+      createWindow(held, true);
+    });
+  } else if (press && phase === 1) {
+    if (Math.abs(x - press.x) > 18 || Math.abs(y - press.y) > 18) cancelPress();
+  } else if (phase === 3 || phase === 4) {
+    cancelPress();
+  }
+}
 function keepAlive() {
   if (!active) return;
   for (const bid of Object.keys(windows)) {
@@ -548,6 +665,10 @@ function setupHooks() {
     orig();
   };
   hook("UIView", HOLD, onHold);
+  hook("UIWindow", "sendEvent:", (self, orig, event) => {
+    try { watchSwitcherTouch(self, event); } catch (e) { say("touch watch", e); }
+    orig();
+  });
   for (const name of SWITCHER) {
     if (!cls(name)) continue;
     hook(name, HOLD, onHold);
@@ -574,7 +695,7 @@ function start() {
   setupHooks();
   startTimers();
   scanGestures();
-  say("1.2 ready");
+  say("1.3 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
 }
 
 onSwitch((on) => {
