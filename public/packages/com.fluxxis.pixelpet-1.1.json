@@ -1,0 +1,95 @@
+{
+ "id": "com.fluxxis.pixelpet",
+ "name": "PixelPet",
+ "version": "1.1",
+ "author": "Fluxxis",
+ "description": "Floating pixel-art companion (24 characters: boys, animals, girls). Reacts to charging, low battery, music, night time and silent mode.",
+ "section": "Home Screen",
+ "prefs": [
+  {
+   "key": "character",
+   "title": "Character",
+   "kind": "choice",
+   "default": "animal_cat",
+   "options": [
+    "animal_cat",
+    "animal_dog",
+    "animal_bunny",
+    "animal_penguin",
+    "animal_fox",
+    "animal_panda",
+    "boy_black",
+    "boy_white_glasses",
+    "boy_cat",
+    "boy_headphones",
+    "boy_blond_heart",
+    "boy_demon",
+    "girl_black_bow",
+    "girl_white_cat",
+    "girl_brown_wolf",
+    "girl_headphones",
+    "girl_pink_cat",
+    "girl_goth_cross",
+    "girl_white_sweater",
+    "girl_blonde_headphones",
+    "girl_black_bunny",
+    "girl_silver_bow",
+    "girl_brown_jeans",
+    "girl_white_bunny_pink"
+   ]
+  },
+  {
+   "key": "size",
+   "title": "Size (pt)",
+   "kind": "slider",
+   "default": 76,
+   "min": 44,
+   "max": 140,
+   "step": 4
+  },
+  {
+   "key": "opacity",
+   "title": "Opacity (%)",
+   "kind": "slider",
+   "default": 100,
+   "min": 30,
+   "max": 100,
+   "step": 5
+  },
+  {
+   "key": "posX",
+   "title": "Position X (%)",
+   "kind": "slider",
+   "default": 86,
+   "min": 8,
+   "max": 92,
+   "step": 2
+  },
+  {
+   "key": "posY",
+   "title": "Position Y (%)",
+   "kind": "slider",
+   "default": 20,
+   "min": 10,
+   "max": 86,
+   "step": 2
+  },
+  {
+   "key": "silentPout",
+   "title": "Pout in Silent Mode (...)",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "wander",
+   "title": "Idle hop / wander",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "kind": "note",
+   "title": "Sprites are fetched from github.com/Fluxxis/jinsb-pixelpet on first switch and cached in memory."
+  }
+ ],
+ "script": "// PixelPet tweak.js v1.1 for 34306/jinsb (iOS 27)\n// Repo: https://github.com/Fluxxis/jinsb-pixelpet\n// Pages source: https://fluxxis.github.io/jinsb-pixelpet/repo.json\n\nconst BASE_RAW = \"https://raw.githubusercontent.com/Fluxxis/jinsb-pixelpet/main/Resources/PixelPet/\";\nconst NEAREST = \"nearest\";\n\nconst UIApplication = cls(\"UIApplication\");\nconst UIWindow = cls(\"UIWindow\");\nconst UIViewController = cls(\"UIViewController\");\nconst UIView = cls(\"UIView\");\nconst UIImageView = cls(\"UIImageView\");\nconst UIImage = cls(\"UIImage\");\nconst UILabel = cls(\"UILabel\");\nconst UIColor = cls(\"UIColor\");\nconst UIFont = cls(\"UIFont\");\nconst NSURL = cls(\"NSURL\");\nconst NSData = cls(\"NSData\");\nconst NSDate = cls(\"NSDate\");\nconst NSCalendar = cls(\"NSCalendar\");\nconst UIDevice = cls(\"UIDevice\");\nconst SBMediaController = cls(\"SBMediaController\");\nconst SBApp = cls(\"SpringBoard\");\n\nlet petWin = null;\nlet containerView = null;\nlet bodyView = null;\nlet fallbackLabel = null;\nlet fxView = null;\nlet imgCache = {};\nlet fxCache = {};\nlet loadedChar = \"\";\nlet currentFx = \"\";\nlet active = true;\nlet tickCount = 0;\nlet stopLoop = null;\nlet baseX = 0;\nlet baseY = 0;\nlet facingLeft = false;\n\nfunction getScreenBounds() {\n  try {\n    const UIScreen = cls(\"UIScreen\");\n    if (UIScreen) {\n      const b = UIScreen.mainScreen().bounds();\n      if (b && b[2] > 0 && b[3] > 0) return [b[2], b[3]];\n    }\n  } catch (e) {}\n  return [device.width || 390, device.height || 844];\n}\n\nfunction findActiveScene() {\n  try {\n    if (!UIApplication) return null;\n    const app = UIApplication.sharedApplication();\n    if (!app) return null;\n    const scenes = app.connectedScenes();\n    if (!scenes) return null;\n    const arr = scenes.allObjects ? scenes.allObjects() : scenes;\n    if (!arr || !arr.length) return null;\n    let firstScene = null;\n    for (let i = 0; i < arr.length; i++) {\n      const s = arr[i];\n      if (!firstScene) firstScene = s;\n      // UISceneActivationStateForegroundActive == 0\n      try {\n        if (Number(s.activationState()) === 0) return s;\n      } catch (e) {}\n    }\n    return firstScene;\n  } catch (e) {\n    log(\"PixelPet scene err: \" + e);\n  }\n  return null;\n}\n\nfunction findHostWindow() {\n  try {\n    const app = UIApplication ? UIApplication.sharedApplication() : null;\n    if (!app) return null;\n    const wins = app.windows ? app.windows() : null;\n    if (wins && wins.length) {\n      let best = null;\n      let bestLevel = -1;\n      for (let i = 0; i < wins.length; i++) {\n        const w = wins[i];\n        try {\n          if (w.isHidden()) continue;\n          const lvl = Number(w.windowLevel());\n          if (lvl >= bestLevel && lvl < 2000) {\n            bestLevel = lvl;\n            best = w;\n          }\n        } catch (e) {}\n      }\n      if (best) return best;\n    }\n  } catch (e) {\n    log(\"PixelPet hostWindow err: \" + e);\n  }\n  return null;\n}\n\nfunction loadImage(relPath, cache) {\n  if (cache[relPath]) return cache[relPath];\n  try {\n    const urlStr = BASE_RAW + relPath;\n    const url = NSURL.URLWithString_(urlStr);\n    if (!url) {\n      log(\"PixelPet bad URL: \" + urlStr);\n      return null;\n    }\n    const data = NSData.dataWithContentsOfURL_(url);\n    if (!data || Number(data.length()) === 0) {\n      log(\"PixelPet empty/blocked download: \" + relPath);\n      return null;\n    }\n    const img = UIImage.imageWithData_(data);\n    if (img) {\n      cache[relPath] = img;\n      log(\"PixelPet loaded: \" + relPath + \" (\" + Number(data.length()) + \" bytes)\");\n    } else {\n      log(\"PixelPet decode failed: \" + relPath);\n    }\n    return img;\n  } catch (e) {\n    log(\"PixelPet loadImage err: \" + e);\n    return null;\n  }\n}\n\nfunction setNearest(view) {\n  try {\n    const layer = view.layer();\n    if (layer) {\n      layer.setMagnificationFilter_(NEAREST);\n      layer.setMinificationFilter_(NEAREST);\n    }\n  } catch (e) {}\n}\n\nfunction ensureOverlay() {\n  if (containerView) return true;\n\n  const sz = getScreenBounds();\n  const w = sz[0];\n  const h = sz[1];\n  let parentView = null;\n\n  // Prefer UIWindow attached to active UIWindowScene (required on iOS 13-27)\n  try {\n    const scene = findActiveScene();\n    if (scene && UIWindow.alloc().respondsToSelector_(\"initWithWindowScene:\")) {\n      petWin = UIWindow.alloc().initWithWindowScene_(scene);\n      petWin.setFrame_([0, 0, w, h]);\n      log(\"PixelPet created UIWindow with active UIWindowScene\");\n    } else {\n      petWin = UIWindow.alloc().initWithFrame_([0, 0, w, h]);\n      log(\"PixelPet created UIWindow without scene (fallback)\");\n    }\n    petWin.setBackgroundColor_(UIColor.clearColor());\n    petWin.setOpaque_(0);\n    petWin.setUserInteractionEnabled_(0);\n    petWin.setWindowLevel_(2050);\n\n    const vc = UIViewController.alloc().init();\n    vc.view().setBackgroundColor_(UIColor.clearColor());\n    vc.view().setUserInteractionEnabled_(0);\n    petWin.setRootViewController_(vc);\n    petWin.setHidden_(0);\n    whenGone(petWin, \"setHidden:\", 1);\n    parentView = vc.view();\n  } catch (e) {\n    log(\"PixelPet UIWindow failed, trying host window: \" + e);\n    petWin = null;\n  }\n\n  // Secondary fallback: attach directly onto visible SpringBoard window\n  if (!parentView) {\n    const host = findHostWindow();\n    if (!host) {\n      log(\"PixelPet: no host window found\");\n      return false;\n    }\n    parentView = host;\n    log(\"PixelPet attached directly to host window\");\n  }\n\n  containerView = UIView.alloc().initWithFrame_([0, 0, 72, 92]);\n  containerView.setBackgroundColor_(UIColor.clearColor());\n  containerView.setUserInteractionEnabled_(0);\n  parentView.addSubview_(containerView);\n  whenGone(containerView, \"removeFromSuperview\", 0);\n\n  bodyView = UIImageView.alloc().initWithFrame_([0, 12, 60, 76]);\n  bodyView.setContentMode_(1); // UIViewContentModeScaleAspectFit\n  setNearest(bodyView);\n  containerView.addSubview_(bodyView);\n\n  // Visible fallback if remote PNG cannot be downloaded in SpringBoard\n  fallbackLabel = UILabel.alloc().initWithFrame_([0, 26, 68, 36]);\n  fallbackLabel.setText_(\"(=^o^=)\");\n  fallbackLabel.setTextAlignment_(1); // center\n  fallbackLabel.setTextColor_(UIColor.whiteColor());\n  fallbackLabel.setBackgroundColor_(UIColor.colorWithWhite_alpha_(0.12, 0.78));\n  fallbackLabel.setFont_(UIFont.monospacedSystemFontOfSize_weight_(13, 0.6));\n  try {\n    fallbackLabel.layer().setCornerRadius_(10);\n    fallbackLabel.layer().setMasksToBounds_(1);\n  } catch (e) {}\n  fallbackLabel.setHidden_(0);\n  containerView.addSubview_(fallbackLabel);\n\n  fxView = UIImageView.alloc().initWithFrame_([40, 0, 26, 26]);\n  fxView.setContentMode_(1);\n  fxView.setHidden_(1);\n  setNearest(fxView);\n  containerView.addSubview_(fxView);\n\n  log(\"PixelPet overlay ready on \" + w + \"x\" + h);\n  return true;\n}\n\nfunction applyPrefs() {\n  if (!ensureOverlay()) return;\n\n  const charId = pref(\"character\") || \"animal_cat\";\n  const size = Number(pref(\"size\") || 76);\n  const opacity = Number(pref(\"opacity\") || 100) / 100.0;\n  const pxPct = Number(pref(\"posX\") || 86) / 100.0;\n  const pyPct = Number(pref(\"posY\") || 20) / 100.0;\n\n  const sz = getScreenBounds();\n  const w = sz[0];\n  const h = sz[1];\n  const viewW = Math.max(48, Math.round(size * 0.74));\n  const viewH = size;\n\n  baseX = Math.max(4, Math.min(w - viewW - 4, Math.round(w * pxPct - viewW * 0.5)));\n  baseY = Math.max(48, Math.min(h - viewH - 32, Math.round(h * pyPct - viewH * 0.5)));\n\n  containerView.setFrame_([baseX, baseY, viewW, viewH + 14]);\n  containerView.setAlpha_(opacity);\n  bodyView.setFrame_([0, 12, viewW, viewH]);\n  fallbackLabel.setFrame_([0, Math.round(viewH * 0.3), viewW, 34]);\n\n  const fxSize = Math.max(20, Math.min(34, Math.round(viewW * 0.48)));\n  fxView.setFrame_([viewW - fxSize + 4, 0, fxSize, fxSize]);\n\n  if (charId !== loadedChar) {\n    const img = loadImage(\"characters/\" + charId + \"/base.png\", imgCache);\n    if (img) {\n      bodyView.setImage_(img);\n      fallbackLabel.setHidden_(1);\n      loadedChar = charId;\n    } else {\n      fallbackLabel.setHidden_(0);\n      fallbackLabel.setText_(charId.indexOf(\"cat\") >= 0 ? \"(=^o^=)\" : \"(•‿•)\");\n    }\n  }\n\n  containerView.setHidden_(active ? 0 : 1);\n  if (petWin) petWin.setHidden_(active ? 0 : 1);\n}\n\nfunction isMusicPlaying() {\n  try {\n    if (!SBMediaController) return false;\n    const mc = SBMediaController.sharedInstance();\n    return mc ? !!mc.isPlaying() : false;\n  } catch (e) {\n    return false;\n  }\n}\n\nfunction isSilentMode() {\n  try {\n    if (!SBApp) return false;\n    const app = SBApp.sharedApplication();\n    if (!app) return false;\n    const rc = app.ringerControl ? app.ringerControl() : null;\n    if (rc && rc.isRingerMuted) return !!rc.isRingerMuted();\n  } catch (e) {}\n  return false;\n}\n\nfunction currentHour() {\n  try {\n    const cal = NSCalendar.currentCalendar();\n    return Number(cal.component_fromDate_(32, NSDate.date()));\n  } catch (e) {\n    return 12;\n  }\n}\n\nfunction batteryInfo() {\n  try {\n    const dev = UIDevice.currentDevice();\n    dev.setBatteryMonitoringEnabled_(1);\n    const st = Number(dev.batteryState());\n    const lvl = Number(dev.batteryLevel());\n    return {\n      charging: st === 2 || st === 3,\n      low: !(st === 2 || st === 3) && lvl >= 0 && lvl <= 0.20,\n    };\n  } catch (e) {\n    return { charging: false, low: false };\n  }\n}\n\nfunction resolveState() {\n  if (pref(\"silentPout\") && isSilentMode()) return \"silent_pout\";\n  if (isMusicPlaying()) return \"music\";\n  const bat = batteryInfo();\n  if (bat.charging) return \"charge\";\n  if (bat.low) return \"low_battery\";\n  const hr = currentHour();\n  if (hr >= 0 && hr < 7) return \"sleep\";\n  return \"idle\";\n}\n\nfunction fxForState(state) {\n  if (state === \"silent_pout\") return \"fx_mute_bubble\";\n  if (state === \"music\") return \"fx_note\";\n  if (state === \"charge\") return \"fx_bolt\";\n  if (state === \"low_battery\") return \"fx_lowbat\";\n  if (state === \"sleep\") return \"fx_zzz\";\n  return \"\";\n}\n\nfunction tick() {\n  if (!active || !containerView) return;\n  tickCount++;\n\n  const state = resolveState();\n  const fxName = fxForState(state);\n\n  if (fxName !== currentFx) {\n    currentFx = fxName;\n    if (fxName) {\n      const fxImg = loadImage(\"fx/\" + fxName + \".png\", fxCache);\n      if (fxImg) {\n        fxView.setImage_(fxImg);\n        fxView.setHidden_(0);\n      } else {\n        fxView.setHidden_(1);\n      }\n    } else {\n      fxView.setHidden_(1);\n    }\n  }\n\n  let dy = 0;\n  let dx = 0;\n  const cf = containerView.frame();\n  const cw = cf[2];\n  const ch = cf[3];\n\n  if (state === \"music\") {\n    dy = (tickCount % 2 === 0) ? -6 : 0;\n  } else if (state === \"silent_pout\") {\n    dx = (tickCount % 4 === 0) ? -3 : (tickCount % 4 === 1 ? 3 : 0);\n  } else if (state === \"charge\") {\n    dy = (tickCount % 4 === 0) ? -3 : 0;\n  } else if (state === \"idle\" && pref(\"wander\")) {\n    dy = (tickCount % 8 === 0) ? -4 : 0;\n    if (tickCount % 16 === 0) facingLeft = !facingLeft;\n    dx = facingLeft ? -6 : 0;\n  }\n\n  containerView.setFrame_([baseX + dx, baseY + dy, cw, ch]);\n}\n\nfunction start() {\n  log(\"PixelPet v1.1 starting...\");\n  applyPrefs();\n  if (!stopLoop) {\n    stopLoop = every(0.45, tick);\n  }\n}\n\nonPrefs(() => {\n  applyPrefs();\n});\n\nonSwitch((on) => {\n  active = !!on;\n  if (containerView) containerView.setHidden_(active ? 0 : 1);\n  if (petWin) petWin.setHidden_(active ? 0 : 1);\n  if (active) {\n    applyPrefs();\n    if (!stopLoop) stopLoop = every(0.45, tick);\n  } else if (stopLoop) {\n    stopLoop();\n    stopLoop = null;\n  }\n});\n\nstart();\n"
+}

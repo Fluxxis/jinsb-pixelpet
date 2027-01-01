@@ -1,7 +1,7 @@
 {
   "id": "com.fluxxis.pixelpet",
   "name": "PixelPet",
-  "version": "1.0",
+  "version": "1.1",
   "author": "Fluxxis",
   "section": "Home Screen",
   "description": "Floating pixel-art companion (24 characters: boys, animals, girls). Reacts to charging, low battery, music, night time and silent mode.",
