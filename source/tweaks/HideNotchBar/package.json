@@ -1,15 +1,15 @@
 {
   "id": "com.fluxxis.hidenotchbar",
   "name": "Hide Notch Bar",
-  "version": "1.2",
+  "version": "1.3",
   "author": "Fluxxis",
   "section": "Status Bar",
-  "description": "Hides screen recording, streaming and non-Island call plaques. Does not hide the status bar or Dynamic Island, including Island enabled through Gestalt.",
+  "description": "Hides the app plaque at the top above Dynamic Island, such as Telegram, return-to-app and recording banners. The Island and status icons stay visible.",
   "only": "bar",
   "prefs": [
     {
       "kind": "note",
-      "title": "Dynamic Island is left alone. Clock, signal, Wi-Fi and battery stay visible. Turn the tweak off to restore hidden recording and call indicators."
+      "title": "Dynamic Island is not hidden. Only the app plaque above it is hidden. Turn the tweak off to bring the plaque back."
     }
   ]
 }

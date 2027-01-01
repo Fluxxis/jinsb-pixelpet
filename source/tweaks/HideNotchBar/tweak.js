@@ -1,10 +1,11 @@
-// Hide Notch Bar 1.2 for 34306/jinsb (iOS 27)
-// Does not hide the status bar or Dynamic Island.
-// Only hides recording/streaming indicators and non-Island call plaques.
+// Hide Notch Bar 1.3 for 34306/jinsb (iOS 27)
+// Keeps Dynamic Island and the normal status icons.
+// Hides the app plaque that sits at the top, above the Island:
+// return-to-app breadcrumb, in-call / Telegram banner, recording banner.
 
 const ISLAND = /SystemAperture|GainMap|Jindo|Aperture|MagiciansCurtain/i;
-const KEEP = /Time|Clock|Date|Battery|Wifi|WiFi|Cellular|Signal|Carrier|Service|Quiet|Ringer|Focus|VPN|Alarm|Rotation|Bluetooth|Lock|Percent|StatusBar/i;
-const HIDE = /RecordingIndicator|ScreenRecording|SBRecording|Broadcast|ScreenShare|ReplayKit|InCallStatusBar|ReturnToApp|BreadcrumbView/i;
+const KEEP = /Time|Clock|Date|Battery|Wifi|WiFi|Cellular|Signal|Carrier|Service|Quiet|Ringer|Focus|VPN|Alarm|Rotation|Bluetooth|Lock|Percent/i;
+const PLAQUE = /Breadcrumb|ReturnTo|InCall|CallStatus|RecordingIndicator|ScreenRecording|Broadcast|Banner|StatusBarBanner|DoubleHeight/i;
 
 let active = true;
 let stopPoll = null;
@@ -32,7 +33,17 @@ function labelOf(view) {
   let s = "";
   try { s += " " + String(view.accessibilityLabel() || ""); } catch (e) {}
   try { s += " " + String(view.accessibilityIdentifier() || ""); } catch (e) {}
+  try { s += " " + String(view.text() || ""); } catch (e) {}
   return s;
+}
+function frameOf(view) {
+  try {
+    if (view.convertRect_toView_) return view.convertRect_toView_(view.bounds(), null);
+  } catch (e) {}
+  try { return view.frame(); } catch (e) { return [0, 0, 0, 0]; }
+}
+function screenW() {
+  try { return cls("UIScreen").mainScreen().bounds()[2]; } catch (e) { return device.width || 390; }
 }
 
 function setHidden(view, hide) {
@@ -56,25 +67,63 @@ function restoreIsland() {
   }
 }
 
+function islandBox() {
+  for (const name of ["SBSystemApertureContainerView", "SBSystemApertureWindow"]) {
+    const list = asList(attempt(name, () => views(name), []));
+    for (const v of list) {
+      const f = frameOf(v);
+      if (f[2] > 40 && f[3] > 16) return f;
+    }
+  }
+  return null;
+}
+
 function hideView(view) {
   if (!view) return;
   setHidden(view, true);
   hidden.push(view);
 }
 
-function scanStatusBar(bar) {
-  const todo = [[bar, 0]];
+function isIslandView(view) {
+  let cur = view, n = 0;
+  while (cur && n++ < 8) {
+    if (ISLAND.test(className(cur))) return true;
+    try { cur = cur.superview(); } catch (e) { break; }
+  }
+  return false;
+}
+
+function looksLikePlaque(view, island, width) {
+  if (!view || isIslandView(view)) return false;
+  const n = className(view);
+  if (KEEP.test(n) || /StatusBar$|StatusBar_Wrapper|ForegroundView/.test(n)) return false;
+  const blob = n + " " + labelOf(view);
+  const f = frameOf(view);
+  const x = f[0], y = f[1], w = f[2], h = f[3];
+  if (w < 24 || h < 10 || w > width * 0.92) return false;
+  if (y > 78) return false;
+
+  if (PLAQUE.test(blob)) return true;
+  if (/back to|вернуться|telegram|whatsapp|запись|recording|calling|звонок/i.test(blob)) return true;
+
+  // App plaque above the Island: centered, short, sitting in the top strip.
+  const cx = x + w / 2;
+  const aboveIsland = !island || (y + h) <= (island[1] + 6) || y < island[1];
+  if (aboveIsland && h <= 44 && w >= 70 && Math.abs(cx - width / 2) < width * 0.28) return true;
+  return false;
+}
+
+function scan(root, island, width) {
+  const todo = [[root, 0]];
   while (todo.length) {
     const [view, depth] = todo.shift();
-    if (!view || depth > 5) continue;
-    const n = className(view);
-    if (ISLAND.test(n)) continue;
-    const blob = n + " " + labelOf(view);
-    if (HIDE.test(blob) && !KEEP.test(n)) {
+    if (!view || depth > 6) continue;
+    if (isIslandView(view)) continue;
+    if (looksLikePlaque(view, island, width)) {
       hideView(view);
       continue;
     }
-    if (depth < 5) {
+    if (depth < 6) {
       for (const s of asList(view.subviews())) todo.push([s, depth + 1]);
     }
   }
@@ -88,16 +137,30 @@ function apply(hide) {
     return;
   }
   hidden.length = 0;
-  for (const name of ["STUIStatusBar", "_UIStatusBar", "UIStatusBar_Modern"]) {
-    for (const bar of asList(attempt(name, () => views(name), []))) scanStatusBar(bar);
+  const island = islandBox();
+  const width = screenW();
+
+  for (const name of [
+    "UIStatusBarBreadcrumbItemView",
+    "STUIStatusBarBreadcrumbItemView",
+    "_UIStatusBarBreadcrumbItemView"
+  ]) {
+    for (const v of asList(attempt(name, () => views(name), []))) hideView(v);
   }
-  // Separate recording / in-call windows, never the Island window.
+
+  for (const name of ["STUIStatusBar", "_UIStatusBar", "UIStatusBar_Modern"]) {
+    for (const bar of asList(attempt(name, () => views(name), []))) scan(bar, island, width);
+  }
+
   try {
     const wins = asList(cls("UIWindow").allWindowsIncludingInternalWindows_onlyVisibleWindows_(true, true));
     for (const w of wins) {
       const n = className(w);
-      if (ISLAND.test(n)) continue;
-      if (HIDE.test(n)) hideView(w);
+      if (ISLAND.test(n) || /StatusBar/.test(n)) continue;
+      const f = frameOf(w);
+      if (f[1] > 12 || f[3] > 90) continue;
+      if (PLAQUE.test(n)) hideView(w);
+      else scan(w, island, width);
     }
   } catch (e) {}
 }
@@ -106,8 +169,8 @@ function start() {
   restoreIsland();
   apply(active);
   if (stopPoll) stopPoll();
-  stopPoll = every(1.5, () => { if (active) apply(true); });
-  say("1.2 ready: island kept, only recording/call plaques hidden");
+  stopPoll = every(1.2, () => { if (active) apply(true); });
+  say("1.3 ready: hiding app plaque above Dynamic Island");
 }
 
 onSwitch((on) => {
