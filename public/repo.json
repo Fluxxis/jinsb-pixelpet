@@ -18,12 +18,12 @@
   {
    "id": "com.local.islandbreath",
    "name": "Island Topo",
-   "version": "2.7",
+   "version": "2.8",
    "author": "me",
    "description": "Текущие топографические линии в Dynamic Island",
    "section": "Island",
-   "file": "packages/com.local.islandbreath-2.7.json",
-   "sha256": "3908e007dda9e385124f805b5245d96fcf6ba169fc13fd93dd9222e90612f75f",
+   "file": "packages/com.local.islandbreath-2.8.json",
+   "sha256": "a0d56f035b574e00cdcde9949c06dfef483f8300a0dd8835279173ffd0a76cd7",
    "icon": "icons/com.local.islandbreath.png"
   },
   {

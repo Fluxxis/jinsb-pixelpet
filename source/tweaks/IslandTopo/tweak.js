@@ -5,6 +5,30 @@ const TAG = 77031, KEY = "topoFlow";
 let on = true;
 const data = cls("NSData").alloc().initWithBase64EncodedString_options_(PNG, 0);
 const image = cls("UIImage").imageWithData_(data);
+const COLORS = {
+ "Чёрный": 0x000000, "Графит": 0x1C1C1E, "Уголь": 0x2C2C2E, "Серый": 0x3A3A3C,
+ "Белый": 0xF2F2F7, "Серебро": 0xC7C7CC, "Крем": 0xF5E6C8, "Коричневый": 0x6B3F2A,
+ "Шоколад": 0x3D2314, "Бордовый": 0x6B1220, "Красный": 0xC62828, "Коралл": 0xE85D4C,
+ "Оранжевый": 0xE65100, "Янтарь": 0xFF8F00, "Золото": 0xC9A227, "Жёлтый": 0xF5C518,
+ "Лайм": 0x9CCC65, "Зелёный": 0x2E7D32, "Изумруд": 0x00695C, "Мята": 0x26A69A,
+ "Бирюза": 0x00838F, "Циан": 0x00ACC1, "Голубой": 0x0288D1, "Синий": 0x1565C0,
+ "Тёмно-синий": 0x0D1B4C, "Индиго": 0x3949AB, "Фиолетовый": 0x6A1B9A, "Сирень": 0x7E57C2,
+ "Маджента": 0xAD1457, "Розовый": 0xD81B60, "Малина": 0xC2185B, "Олива": 0x556B2F,
+ "Слива": 0x4A148C, "Неон": 0x39FF14
+};
+const color = (hex, a = 1) => cls("UIColor").colorWithRed_green_blue_alpha_((hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255, a);
+function fillHex() {
+ const name = String(pref("color") || "Чёрный");
+ return COLORS[name] != null ? COLORS[name] : 0x000000;
+}
+function lineHex(fill) {
+ const r = fill >> 16 & 255, g = fill >> 8 & 255, b = fill & 255;
+ return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 150 ? 0x111111 : 0xFFFFFF;
+}
+function paintLines(view, hex) {
+ view.setImage_(image.imageWithRenderingMode_(2));
+ view.setTintColor_(color(hex));
+}
 
 function islands() {
  for (const name of NAMES) { const l = [...views(name)]; if (l.length) return [name, l]; }
@@ -33,8 +57,10 @@ function idle(window, restart) {
  pill.setTag_(TAG + 1);
  pill.setUserInteractionEnabled_(false);
  pill.setClipsToBounds_(true);
- pill.setBackgroundColor_(cls("UIColor").blackColor());
+ const fill = fillHex();
+ pill.setBackgroundColor_(color(fill));
  const lines = cls("UIImageView").alloc().initWithImage_(image);
+ paintLines(lines, lineHex(fill));
  lines.setFrame_([0, 0, 800, 200]);
  lines.setAlpha_(Number(pref("opacity")) / 100);
  pill.addSubview_(lines);
@@ -91,10 +117,13 @@ function apply(restart) {
  box.setAutoresizingMask_(18); // width and height follow the island
  box.layer().setCornerCurve_("continuous");
  const lines = cls("UIImageView").alloc().initWithImage_(image);
+ paintLines(lines, 0xFFFFFF);
  lines.setFrame_([0, 0, 800, 200]);
  box.addSubview_(lines);
  view.addSubview_(box);
  }
+ const overlay = [...box.subviews()][0];
+ if (overlay) overlay.setTintColor_(color(!active && !opened(view) ? lineHex(fillHex()) : 0xFFFFFF));
  box.setAlpha_(Number(pref("opacity")) / 100);
  sync(view);
  box.setHidden_(opened(view));
