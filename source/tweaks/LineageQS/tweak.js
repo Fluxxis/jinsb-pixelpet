@@ -92,12 +92,12 @@ const TILES = [
  { key: "camera", title: ["Camera", "Камера"], icon: "qs_camera_access_icon_on", open: "com.apple.camera" },
  { key: "notes", title: ["Notes", "Заметки"], icon: "ic_qs_notes", open: "com.apple.mobilenotes" },
  { key: "cell", title: ["Mobile data", "Мобильный интернет"], icon: "ic_signal_cellular_4_4_bar", page: "MOBILE_DATA_SETTINGS_ID" },
- { key: "cast", title: ["Cast", "Трансляция"], icon: "ic_cast", page: "General&path=AIRPLAY_HANDOFF", only: true },
- { key: "hotspot", title: ["Hotspot", "Точка доступа"], icon: "qs_hotspot_icon_on", page: "INTERNET_TETHERING", only: true },
- { key: "saver", title: ["Data Saver", "Экономия трафика"], icon: "qs_data_saver_icon_on", page: "MOBILE_DATA_SETTINGS_ID", only: true },
- { key: "night", title: ["Night Light", "Ночная подсветка"], icon: "qs_nightlight_icon_on", page: "DISPLAY", only: true },
- { key: "location", title: ["Location", "Геолокация"], icon: "qs_location_icon_on", page: "Privacy&path=LOCATION", only: true },
- { key: "inversion", title: ["Color inversion", "Инверсия цветов"], icon: "qs_invert_colors_icon_on", page: "ACCESSIBILITY", only: true },
+ { key: "cast", title: ["Cast", "Трансляция"], icon: "ic_cast", page: "General&path=AIRPLAY_HANDOFF" },
+ { key: "hotspot", title: ["Hotspot", "Точка доступа"], icon: "qs_hotspot_icon_on", page: "INTERNET_TETHERING" },
+ { key: "saver", title: ["Data Saver", "Экономия трафика"], icon: "qs_data_saver_icon_on", page: "MOBILE_DATA_SETTINGS_ID" },
+ { key: "night", title: ["Night Light", "Ночная подсветка"], icon: "qs_nightlight_icon_on", page: "DISPLAY" },
+ { key: "location", title: ["Location", "Геолокация"], icon: "qs_location_icon_on", page: "Privacy&path=LOCATION" },
+ { key: "inversion", title: ["Color inversion", "Инверсия цветов"], icon: "qs_invert_colors_icon_on", page: "ACCESSIBILITY" },
 ];
 let main = null; // CCUIMainViewController
 const sys = {}; let light = null;
@@ -111,14 +111,37 @@ function manager(className, setter, getters) {
 }
 function moduleOf(part) {
  const todo = [main]; let looked = 0;
- while (todo.length && looked++ < 80) {
- const vc = todo.shift(), n = name(vc);
- if (n.includes(part) && n.endsWith("ModuleViewController") && has(vc, "isSelected") && has(vc, "buttonTapped:forEvent:")) return vc;
+ while (todo.length && looked++ < 120) {
+ const vc = todo.shift(); if (!vc) continue; const n = name(vc);
+ const tap = has(vc, "buttonTapped:forEvent:") || has(vc, "_toggleState") || has(vc, "toggleState");
+ const state = has(vc, "isSelected") || has(vc, "isEnabled") || has(vc, "isOn");
+ if (n.includes(part) && tap && state) return vc;
  todo.push(...(vc.childViewControllers() || []));
  }
  return null;
 }
-const byModule = m => ({ read: () => !!m.isSelected(), write: () => m.call("buttonTapped:forEvent:", null, null) });
+function moduleOn(m) {
+ if (!m) return false;
+ if (has(m, "isSelected")) return !!m.isSelected();
+ if (has(m, "isEnabled")) return !!m.isEnabled();
+ if (has(m, "isOn")) return !!m.isOn();
+ return false;
+}
+function moduleTap(m) {
+ if (!m) return;
+ if (has(m, "buttonTapped:forEvent:")) m.call("buttonTapped:forEvent:", null, null);
+ else if (has(m, "_toggleState")) m.call("_toggleState");
+ else if (has(m, "toggleState")) m.call("toggleState");
+}
+const byModule = m => ({ read: () => moduleOn(m), write: on => { if (moduleOn(m) !== !!on) moduleTap(m); } });
+function loadFw(path) { attempt(path, () => { const b = cls("NSBundle").call("bundleWithPath:", path); if (b) b.load(); }); }
+function firstObj(list) {
+ for (const item of list) {
+ const o = attempt(item[0], item[1], null);
+ if (o) return o;
+ }
+ return null;
+}
 function findRadios() {
  if (!sys.wifi) {
  const m = manager("SBWiFiManager", "setWiFiEnabled:", ["wifiManager", "wiFiManager", "_wifiManager", "_wiFiManager"]), stock = m ? null : moduleOf("WiFi");
@@ -171,6 +194,12 @@ function findSystem() {
  add("battery", () => { const m = shared("_PMLowPowerMode"), info = cls("NSProcessInfo").processInfo(); return has(m, "setPowerMode:fromSource:") ? { read: () => !!info.isLowPowerModeEnabled(), write: on => m.call("setPowerMode:fromSource:", on ? 1 : 0, "SpringBoard") } : null; });
  add("ringer", () => { const cc = center(), m = has(cc, "systemAgent") ? cc.systemAgent() : null; return has(m, "isRingerMuted") && has(m, "setRingerMuted:") ? { read: () => !m.isRingerMuted(), write: on => m.call("setRingerMuted:", !on) } : null; });
  add("cell", () => ({ read: () => cellRead(), write: on => cellWrite(on) }));
+ add("hotspot", () => hotspotBackend());
+ add("night", () => nightBackend());
+ add("location", () => locationBackend());
+ add("inversion", () => inversionBackend());
+ add("saver", () => saverBackend());
+ add("cast", () => castBackend());
  attempt("radios", findRadios); attempt("status", findStatus);
  // BKSDisplayBrightnessSet brought backboardd down in LineageQS's tests; this client did not
  light = attempt("brightness", () => { const c = cls("BrightnessSystemClient"), o = c ? c.call("new") : null; return has(o, "setProperty:forKey:") && has(o, "copyPropertyForKey:") ? o : null; }, null);
@@ -198,7 +227,7 @@ function settings(page) {
 const color = (hex, a = 1) => cls("UIColor").call("colorWithRed:green:blue:alpha:", (hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255, a);
 const images = {};
 function image(n) {
- if (!images[n]) images[n] = cls("UIImage").call("imageWithData:scale:", cls("NSData").alloc().call("initWithBase64EncodedString:options:", ICONS[n], 0), 3).call("imageWithRenderingMode:", 2);
+ if (!images[n]) { if (!ICONS[n]) return null; images[n] = cls("UIImage").call("imageWithData:scale:", cls("NSData").alloc().call("initWithBase64EncodedString:options:", ICONS[n], 0), 3).call("imageWithRenderingMode:", 2); }
  return images[n];
 }
 const make = (c, parent, frame = [0, 0, 0, 0]) => { const v = cls(c).alloc().call("initWithFrame:", frame); if (parent) parent.call("addSubview:", v); return v; };
@@ -320,6 +349,110 @@ function cellWrite(want) {
  if (tm && has(tm, "setCellularDataEnabled:")) { attempt("tm set", () => tm.call("setCellularDataEnabled:", !!want)); ok = true; }
  say("mobile data", want ? "on" : "off", ok ? "ok" : "no api");
  return ok;
+}
+function hotspotStateObj() {
+ loadFw("/System/Library/PrivateFrameworks/MobileInternetSharing.framework");
+ loadFw("/System/Library/PrivateFrameworks/Sharing.framework");
+ return firstObj([
+ ["MISManager", () => { const c = cls("MISManager"); return c && has(c, "sharedManager") ? c.call("sharedManager") : c && has(c, "sharedInstance") ? c.call("sharedInstance") : null; }],
+ ["SBInternetSharingController", () => shared("SBInternetSharingController")],
+ ["RadiosPreferences", () => { loadFw("/System/Library/PrivateFrameworks/AppSupport.framework"); const c = cls("RadiosPreferences"); return c ? c.alloc().init() : null; }]
+ ]);
+}
+function hotspotRead() {
+ const o = hotspotStateObj();
+ if (o) {
+ if (has(o, "isTetheringEnabled")) return !!o.isTetheringEnabled();
+ if (has(o, "tetheringEnabled")) return !!o.tetheringEnabled();
+ if (has(o, "isInternetSharingEnabled")) return !!o.isInternetSharingEnabled();
+ if (has(o, "state")) { const s = Number(o.state()); if (s === 1023 || s === 1022) return s === 1023; }
+ }
+ const d = attempt("hsprefs", () => cls("NSUserDefaults").alloc().call("initWithSuiteName:", "com.apple.MobileInternetSharing"), null);
+ if (d && has(d, "integerForKey:")) { const s = Number(d.call("integerForKey:", "State")); if (s === 1023 || s === 1022) return s === 1023; }
+ const m = moduleOf("Hotspot") || moduleOf("Tether");
+ if (m) return moduleOn(m);
+ return false;
+}
+function hotspotWrite(want) {
+ holdCloseUntil = Date.now() + 2400;
+ const o = hotspotStateObj();
+ if (o) {
+ if (has(o, "setTetheringEnabled:")) { o.call("setTetheringEnabled:", !!want); return; }
+ if (has(o, "setInternetSharingEnabled:")) { o.call("setInternetSharingEnabled:", !!want); return; }
+ if (has(o, "setState:")) { o.call("setState:", want ? 1023 : 1022); return; }
+ }
+ const m = moduleOf("Hotspot") || moduleOf("Tether") || moduleOf("InternetSharing");
+ if (m) { if (moduleOn(m) !== !!want) moduleTap(m); return; }
+ say("hotspot: no API, left Control Center open");
+}
+function hotspotBackend() { return { read: () => hotspotRead(), write: on => hotspotWrite(on) }; }
+let nightClient = null;
+function nightBackend() {
+ loadFw("/System/Library/PrivateFrameworks/CoreBrightness.framework");
+ const C = cls("CBBlueLightClient");
+ if (C && !nightClient) nightClient = attempt("night", () => C.alloc().init(), null);
+ const mod = () => moduleOf("NightShift") || moduleOf("BlueLight") || moduleOf("Night");
+ if (!nightClient && !mod()) return null;
+ return {
+ read: () => {
+ if (nightClient) {
+ if (has(nightClient, "isEnabled")) return !!nightClient.isEnabled();
+ if (has(nightClient, "enabled")) return !!nightClient.enabled();
+ if (has(nightClient, "getEnabled:")) return !!attempt("nightget", () => nightClient.call("getEnabled:", null), false);
+ }
+ const m = mod(); return m ? moduleOn(m) : false;
+ },
+ write: on => {
+ holdCloseUntil = Date.now() + 1600;
+ if (nightClient) {
+ if (has(nightClient, "setEnabled:")) nightClient.call("setEnabled:", !!on);
+ if (has(nightClient, "setActive:")) nightClient.call("setActive:", !!on);
+ return;
+ }
+ const m = mod(); if (m && moduleOn(m) !== !!on) moduleTap(m);
+ }
+ };
+}
+function locationBackend() {
+ loadFw("/System/Library/Frameworks/CoreLocation.framework");
+ const C = cls("CLLocationManager");
+ if (!C || !has(C, "locationServicesEnabled") || !has(C, "setLocationServicesEnabled:")) {
+ const m = moduleOf("Location");
+ return m ? byModule(m) : null;
+ }
+ return { read: () => !!C.call("locationServicesEnabled"), write: on => { holdCloseUntil = Date.now() + 1600; C.call("setLocationServicesEnabled:", !!on); } };
+}
+function inversionBackend() {
+ const m = moduleOf("Invert") || moduleOf("ColorInvert") || moduleOf("ClassicInvert");
+ if (m) return byModule(m);
+ loadFw("/System/Library/PrivateFrameworks/AccessibilityUtilities.framework");
+ const C = cls("AXSettings") || cls("AXSpringBoardServer");
+ if (C && has(C, "sharedInstance")) {
+ const o = C.call("sharedInstance");
+ if (has(o, "invertColorsEnabled") && has(o, "setInvertColorsEnabled:")) return { read: () => !!o.invertColorsEnabled(), write: on => o.call("setInvertColorsEnabled:", !!on) };
+ }
+ return { read: () => false, write: on => { const x = moduleOf("Invert") || moduleOf("Accessibility"); if (x && moduleOn(x) !== !!on) moduleTap(x); } };
+}
+function saverBackend() {
+ const m = moduleOf("LowData") || moduleOf("DataSaver") || moduleOf("LowDataMode");
+ if (m) return byModule(m);
+ return {
+ read: () => {
+ const d = attempt("saverprefs", () => cls("NSUserDefaults").standardUserDefaults(), null);
+ if (d && has(d, "boolForKey:")) return !!d.call("boolForKey:", "LowDataMode");
+ return false;
+ },
+ write: on => {
+ holdCloseUntil = Date.now() + 1600;
+ const x = moduleOf("LowData") || moduleOf("DataSaver") || moduleOf("Cellular");
+ if (x && moduleOn(x) !== !!on) moduleTap(x);
+ }
+ };
+}
+function castBackend() {
+ const m = moduleOf("AirPlay") || moduleOf("Cast") || moduleOf("Mirroring") || moduleOf("ScreenMirror");
+ if (m) return byModule(m);
+ return { read: () => false, write: () => { const x = moduleOf("AirPlay") || moduleOf("Cast"); if (x) moduleTap(x); } };
 }
 const parse = text => { const seen = {}; return String(text || "").split(",").map(s => s.split(":")).filter(([k]) => TILES.some(t => t.key === k) && !seen[k] && (seen[k] = true)).map(([key, n]) => ({ key, span: n === "2" ? 2 : 1 })); };
 const written = list => list.map(e => e.key + ":" + e.span).join(",");
@@ -543,9 +676,10 @@ function editorTouch(tag, g, state) {
 // ---- touches. SpringBoard's main thread waits in the hook: what moves on the screen is done there, the rest right after ----
 function tapped(key) {
  const t = TILES[indexOf(key)], x = ui.tiles[key]; if (!x || x.state === UNAVAILABLE || x.state == null) return; tick(); say("tile", key);
- if (t.open) return after(0, () => launch(t.open)); if (t.only) return after(0, () => settings(t.page));
+ if (t.open) return after(0, () => launch(t.open));
+ if (!sys[key]) { say("tile", key, "has no switch; Control Center stays open"); return; }
  const want = x.state !== ON, mine = ++turn; show(key, want ? ON : OFF, null); // at once; what iOS says follows
- if (key === "cell") holdCloseUntil = Date.now() + 2400;
+ holdCloseUntil = Date.now() + 1800;
  after(0, () => { attempt(key, () => { if (sys[key].read() !== want) sys[key].write(want); }); for (const s of [0.6, 2]) after(s, () => { if (mine === turn) refresh(); }); });
 }
 function slide(g, state) {
@@ -577,7 +711,7 @@ function touched(sender) {
  else if (state !== 3) return true;
  else if (tag === ID.edit) { tick(); if (ed && ed.size === size) openEditor(); else after(0, openEditor); }
  else if (tag === ID.back) after(0, dismiss);
- else { tick(); after(0, () => tag === ID.clock ? launch("com.apple.mobiletimer") : settings(tag === ID.auto ? "DISPLAY" : tag === ID.power ? "General" : null)); }
+ else { tick(); after(0, () => { if (tag === ID.clock) launch("com.apple.mobiletimer"); else if (tag === ID.auto) { holdCloseUntil = Date.now() + 1200; } else settings(tag === ID.power ? "General" : null); }); }
  return true;
 }
 
@@ -626,9 +760,9 @@ function hooks() {
  && hook(C, UP, (self, orig, sender) => { if (!sender || !inside("press", () => pressed(sender, false), false)) orig(); })
  && hook(C, "_beginPresentationAnimated:interactive:", (self, orig) => {
  const r = orig(); if (!live()) return r; open = true; if (!follows()) inside("open", () => animated(0.35, () => stretch(1)));
- after(0, () => { attempt("radios", () => { if (tries-- > 0) findRadios(); }); if (editing) closeEditor(); place(); refresh(); }); return r; })
+ after(0, () => { attempt("radios", () => { if (tries-- > 0) findRadios(); }); attempt("modes", findSystem); if (editing) closeEditor(); place(); refresh(); }); return r; })
  && hook(C, "_endPresentationWithUUID:", (self, orig) => { orig(); if (live()) inside("open", () => animated(0.2, () => stretch(1))); }) // also after a dismissal the finger took back
- && hook(C, "_beginDismissalAnimated:interactive:", (self, orig) => { if (holdingClose()) { say("blocked dismissal while mobile data toggles"); return; } const r = orig(); if (live()) { open = false; if (!follows()) inside("close", () => animated(0.25, () => stretch(0))); } return r; });
+ && hook(C, "_beginDismissalAnimated:interactive:", (self, orig) => { if (holdingClose()) { say("blocked dismissal while a tile toggles"); return; } const r = orig(); if (live()) { open = false; if (!follows()) inside("close", () => animated(0.25, () => stretch(0))); } return r; });
  // these two only make it smoother; without them it opens and closes by itself
  if (ok && !hook(C, "_endDismissalWithUUID:animated:", (self, orig) => { orig(); if (live()) inside("close", () => stretch(0)); })) say("no end of dismissal");
  if (ok && !hook(C, "setOverlayPageContentAlpha:", (self, orig, a) => {
@@ -649,7 +783,7 @@ function boot() {
  every(10, () => { if (on && ui && open && !editing) refresh(); });
  after(1, () => start(10)); return true;
 }
-say("version 1.2");
+say("version 1.3");
 if (!attempt("boot", boot, false)) {
  say("SpringBoard does not answer yet; waiting");
  const stop = every(3, () => { if (booted || attempt("boot", boot, false)) { stop(); say("SpringBoard answers after", ++waited, "turns"); } else if (++waited > 100) { stop(); say("gave up; close jinsb and inject again"); } });

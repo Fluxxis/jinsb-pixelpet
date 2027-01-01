@@ -1,10 +1,10 @@
 {
   "id": "com.fluxxis.lineageqs",
   "name": "LineageQS",
-  "version": "1.2",
+  "version": "1.3",
   "author": "Fluxxis, after Lumid / makr",
   "section": "Control Center",
-  "description": "Android quick settings in place of Control Center, same attach method as LumiRepo LineageQS. Accent colour in jinsb. Mobile Data toggles the selected SIM/eSIM without closing the panel.",
+  "description": "Android quick settings in place of Control Center. Accent colour in jinsb. Tiles toggle in place: Mobile Data, Hotspot, Night Light, Location and the rest no longer close the panel.",
   "prefs": [
     {
       "key": "accentColor",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "note",
-      "title": "Hold a tile to open its settings. Tap Mobile Data to turn the internet line on or off without closing Control Center. Tap beside the tiles or swipe up to close."
+      "title": "Tap a tile to toggle it in place, including Mobile Data, Hotspot, Night Light and Location. Hold a tile to open its Settings page. Tap beside the tiles or swipe up to close."
     }
   ]
 }

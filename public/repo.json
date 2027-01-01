@@ -6,12 +6,12 @@
   {
    "id": "com.fluxxis.lineageqs",
    "name": "LineageQS",
-   "version": "1.2",
+   "version": "1.3",
    "author": "Fluxxis, after Lumid / makr",
-   "description": "Android quick settings in place of Control Center, same attach method as LumiRepo LineageQS. Accent colour in jinsb. Mobile Data toggles the selected SIM/eSIM without closing the panel.",
+   "description": "Android quick settings in place of Control Center. Accent colour in jinsb. Tiles toggle in place: Mobile Data, Hotspot, Night Light, Location and the rest no longer close the panel.",
    "section": "Control Center",
-   "file": "packages/com.fluxxis.lineageqs-1.2.json",
-   "sha256": "3db0dc95e9fce8ec9bf74308e9d9773a5517d0f19767b0db01ff52e9d0e62a18",
+   "file": "packages/com.fluxxis.lineageqs-1.3.json",
+   "sha256": "20d58d4d92eb4384b03cf198b9f69984521ca2bca455acad20be3db98b2045ae",
    "icon": "icons/com.fluxxis.lineageqs.png"
   },
   {
