@@ -65,6 +65,23 @@ typedef void (*MRGetIsPlayingFn)(dispatch_queue_t queue, void (^completion)(Bool
         [self.delegate petObserverDidUpdateSilentMode:(initial == 0)];
     }
 
+    // Fallback: query SpringBoard ringerControl (_accessibilityIsRingerMuted) on iOS 27
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL rcSel = NSSelectorFromString(@"ringerControl");
+        if ([app respondsToSelector:rcSel]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+            id rc = [app performSelector:rcSel];
+            SEL mutedSel = NSSelectorFromString(@"_accessibilityIsRingerMuted");
+            if (rc && [rc respondsToSelector:mutedSel]) {
+                BOOL muted = ((BOOL (*)(id, SEL))[rc methodForSelector:mutedSel])(rc, mutedSel);
+                [self.delegate petObserverDidUpdateSilentMode:muted];
+            }
+#pragma clang diagnostic pop
+        }
+    } @catch (NSException *ignored) {}
+
     // 4. Music / NowPlaying via MediaRemote (safely dynamically loaded)
     [self setupMediaRemote];
 

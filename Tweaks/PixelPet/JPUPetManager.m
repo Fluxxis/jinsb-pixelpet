@@ -199,7 +199,13 @@
                pan.state == UIGestureRecognizerStateCancelled ||
                pan.state == UIGestureRecognizerStateFailed) {
         self.stateMachine.isDragging = NO;
-        CGPoint target = self.petView.center;
+        CGPoint velocity = [pan velocityInView:container];
+        // Project throw target across the screen when flicked hard
+        CGFloat speed = hypot(velocity.x, velocity.y);
+        CGFloat throwFactor = (speed > 350.0) ? 0.34 : 0.08;
+        CGPoint projected = CGPointMake(self.petView.center.x + velocity.x * throwFactor,
+                                        self.petView.center.y + velocity.y * throwFactor);
+        CGPoint target = [self clampedCenter:projected];
         JPUPetPrefs *prefs = [JPUPetPrefs shared];
 
         if (prefs.snapToEdge) {
@@ -216,13 +222,15 @@
         prefs.lastCenter = target;
         [prefs save];
 
-        [UIView animateWithDuration:0.32
+        NSTimeInterval duration = MIN(0.65, MAX(0.30, speed / 2600.0));
+        [UIView animateWithDuration:duration
                               delay:0
-             usingSpringWithDamping:0.72
-              initialSpringVelocity:0.6
+             usingSpringWithDamping:0.68
+              initialSpringVelocity:MIN(2.5, speed / 600.0)
                             options:UIViewAnimationOptionBeginFromCurrentState
                          animations:^{
             self.petView.center = target;
+            [self.petView updateDragVelocityX:0];
         } completion:^(BOOL finished) {
             [self updateVisibilityAndAnimation];
         }];
