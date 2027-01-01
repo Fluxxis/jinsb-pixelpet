@@ -6,12 +6,12 @@
   {
    "id": "com.fluxxis.pixelpet",
    "name": "PixelPet",
-   "version": "2.2",
+   "version": "2.3",
    "author": "Fluxxis",
-   "description": "Fully rigged 60fps articulated pixel-art companion (24 characters: boys, animals, girls) with multi-part limb/head/hair animations and RPG emotion bubbles.",
+   "description": "Smooth single-sprite floating pixel-art companion (24 characters: boys, animals, girls) with fling physics and RPG emotion bubbles.",
    "section": "Home Screen",
-   "file": "packages/com.fluxxis.pixelpet-2.2.json",
-   "sha256": "4e2612d89f155e39e11ad1dd4c22c260d230b1d286c6a6f4c8f541897e2d5797",
+   "file": "packages/com.fluxxis.pixelpet-2.3.json",
+   "sha256": "1b66901b268b262c0c8773efbcb9aa3ebe8f0ef6b57cc41a15fcbe4336d5e00f",
    "icon": "icons/com.fluxxis.pixelpet.png"
   }
  ]
