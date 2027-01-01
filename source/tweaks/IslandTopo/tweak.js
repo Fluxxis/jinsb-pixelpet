@@ -47,46 +47,16 @@ function islandFrame(view) {
  const b = view.bounds(), screen = view.window().bounds();
  return [(screen[2] - b[2]) / 2, Number(pref("top")), b[2], b[3]];
 }
-function hasLiveContent(view, depth) {
- if (!view || depth > 5) return false;
- for (const child of view.subviews()) {
-  try {
-   if (child.tag() === TAG || child.tag() === TAG + 3) continue;
-   const name = String(child.class());
-   const b = child.bounds();
-   if (!child.isHidden() && child.alpha() > 0.05 && b[2] > 6 && b[3] > 6 && /Image|Label|Artwork|NowPlaying|Media|Glyph/.test(name)) return true;
-   if (hasLiveContent(child, depth + 1)) return true;
-  } catch (e) {}
- }
- return false;
-}
-function windowHost(view) {
- let host = view;
- for (let i = 0; i < 8 && host && host.superview(); i++) {
-  const parent = host.superview();
-  if (String(parent.class()).includes("Window")) return host;
-  host = parent;
- }
- return view;
-}
-function clearShell(view, depth) {
- if (!view || depth > 4) return;
- try {
-  const name = String(view.class());
-  if (view.tag() !== TAG && view.tag() !== TAG + 3 && !/Image|Label|Button|Artwork/.test(name)) view.setBackgroundColor_(cls("UIColor").clearColor());
- } catch (e) {}
- for (const child of view.subviews()) clearShell(child, depth + 1);
-}
 function paintFill(view, restart) {
  const window = view.window();
  if (!window) return;
- let cap = view.viewWithTag_(TAG + 3) || window.viewWithTag_(TAG + 3);
- if (cap && (!on || restart || cap.superview() !== view)) { cap.removeFromSuperview(); cap = null; }
+ let cap = window.viewWithTag_(TAG + 3);
+ if (cap && (!on || restart)) { cap.removeFromSuperview(); cap = null; }
  const hex = fillHex();
- const show = on && hex !== 0x000000 && !opened(view);
+ const show = on && !opened(view) && hex !== 0x000000;
  if (!show) { if (cap) cap.setHidden_(true); return; }
  if (!cap) {
-  cap = cls("UIView").alloc().initWithFrame_(view.bounds());
+  cap = cls("UIView").alloc().initWithFrame_([0, 0, 10, 10]);
   cap.setTag_(TAG + 3);
   cap.setUserInteractionEnabled_(false);
   cap.setClipsToBounds_(true);
@@ -94,27 +64,21 @@ function paintFill(view, restart) {
   const lines = cls("UIImageView").alloc().initWithImage_(image);
   lines.setFrame_([0, 0, 800, 200]);
   cap.addSubview_(lines);
-  view.addSubview_(cap);
+  window.addSubview_(cap);
  }
- const b = view.bounds();
- if (b[2] > 280 || b[3] > 50) { cap.setHidden_(true); return; }
- const music = busy([view]);
- cap.setFrame_(b);
- cap.layer().setCornerRadius_(Math.min(b[2], b[3]) / 2);
+ const f = islandFrame(view);
+ cap.setFrame_(f);
+ cap.layer().setCornerRadius_(Math.min(f[2], f[3]) / 2);
  cap.setBackgroundColor_(color(hex));
  cap.setOpaque_(true);
  cap.setHidden_(false);
  const lines = [...cap.subviews()][0];
  if (lines) {
-  lines.setHidden_(music);
-  if (!music) {
-   paintLines(lines, lineHex(hex));
-   lines.setAlpha_(Number(pref("opacity")) / 100);
-   flow(lines.layer());
-  }
+  paintLines(lines, lineHex(hex));
+  lines.setAlpha_(Number(pref("opacity")) / 100);
+  flow(lines.layer());
  }
- if (music) view.insertSubview_atIndex_(cap, 0);
- else view.bringSubviewToFront_(cap);
+ window.bringSubviewToFront_(cap);
 }
 
 function islands() {
@@ -213,12 +177,12 @@ function apply(restart) {
  view.addSubview_(box);
  }
  const fill = fillHex();
- const idlePaint = !opened(view) && !active && fill !== 0x000000;
- box.setBackgroundColor_(cls("UIColor").clearColor());
+ const painted = !opened(view) && fill !== 0x000000;
+ box.setBackgroundColor_(painted ? color(fill) : cls("UIColor").clearColor());
  box.setAlpha_(1);
  const overlay = [...box.subviews()][0];
  if (overlay) {
-  paintLines(overlay, idlePaint ? lineHex(fill) : 0xFFFFFF);
+  paintLines(overlay, painted ? lineHex(fill) : 0xFFFFFF);
   overlay.setAlpha_(Number(pref("opacity")) / 100);
  }
  sync(view);
@@ -254,7 +218,8 @@ for (const cn of NAMES) {
 const CURTAINS = ["_SBSystemApertureMagiciansCurtainView", "_SBSystemApertureGainMapView", "_SBGainMapView"];
 let hidden = [];
 function curtains() {
- const hideForColor = on && fillHex() !== 0x000000 && islands()[1].every(v => !opened(v));
+ const closed = islands()[1].every(v => !opened(v));
+ const hideForColor = fillHex() !== 0x000000 && closed;
  if (!on || (!pref("gap") && !hideForColor)) {
  for (const v of hidden) v.setHidden_(false);
  hidden = [];
