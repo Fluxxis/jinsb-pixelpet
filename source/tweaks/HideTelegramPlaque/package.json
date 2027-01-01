@@ -1,0 +1,15 @@
+{
+  "id": "com.fluxxis.hidetelegramplaque",
+  "name": "Hide Telegram Plaque",
+  "version": "1.0",
+  "author": "Fluxxis",
+  "section": "Apps",
+  "app": "ph.telegra.Telegraph",
+  "description": "Hides the Telegram plaque at the top of the screen. In jinsb open Apps, choose Telegram and tap Inject.",
+  "prefs": [
+    {
+      "kind": "note",
+      "title": "Apps → Telegram → Inject. The top Telegram plaque is hidden until the app is closed. Inject again after reopening Telegram."
+    }
+  ]
+}

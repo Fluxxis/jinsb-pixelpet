@@ -1,6 +1,6 @@
 {
  "name": "Fluxxis Repo",
- "description": "PixelPet, LineageQS and Hide Notch Bar for jinsb (iOS 27).",
+ "description": "PixelPet, LineageQS, Hide Notch Bar and Hide Telegram Plaque for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
   {
@@ -14,6 +14,18 @@
    "file": "packages/com.fluxxis.hidenotchbar-1.3.json",
    "sha256": "5a8dfa0da894aef745870dd4a1a2f76e5924bc9c59c67db1ca6ce1c162f4e659",
    "icon": "icons/com.fluxxis.hidenotchbar.png"
+  },
+  {
+   "id": "com.fluxxis.hidetelegramplaque",
+   "name": "Hide Telegram Plaque",
+   "version": "1.0",
+   "author": "Fluxxis",
+   "description": "Hides the Telegram plaque at the top of the screen. In jinsb open Apps, choose Telegram and tap Inject.",
+   "section": "Apps",
+   "app": "ph.telegra.Telegraph",
+   "file": "packages/com.fluxxis.hidetelegramplaque-1.0.json",
+   "sha256": "0e7c4de2f54cbc399d2dd131c89c94f5d4f2f3b488cc267e54c2fb52649588c7",
+   "icon": "icons/com.fluxxis.hidetelegramplaque.png"
   },
   {
    "id": "com.fluxxis.lineageqs",
