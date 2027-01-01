@@ -413,7 +413,7 @@ function handlePan(pan) {
 
     const target = clampOrigin(tx, ty);
     const dist = Math.hypot(target[0] - baseX, target[1] - baseY);
-    const dur = Math.max(0.24, Math.min(0.58, dist / 900.0 + 0.16));
+    const dur = Math.max(0.16, Math.min(0.36, dist / 1400.0 + 0.10));
 
     if (Math.abs(vx) > 40) facingLeft = vx < 0;
     baseX = target[0];
@@ -447,11 +447,11 @@ function handleTap() {
   } catch (e) {}
 
   updateEmotionBubble("tap");
-  animated(0.18, () => {
-    petWin.setFrame_([Math.round(baseX), Math.round(baseY - 12), winW, winH]);
-    setBodyTransform(0, 1.10, 0.90);
+  animated(0.11, () => {
+    petWin.setFrame_([Math.round(baseX), Math.round(baseY - 14), winW, winH]);
+    setBodyTransform(0, 1.12, 0.88);
   });
-  after(0.18, () => {
+  after(0.11, () => {
     if (!petWin || isDragging || isAnimatingFlight) return;
     petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
     setBodyTransform(0, 1.0, 1.0);
@@ -587,7 +587,7 @@ function updateEmotionBubble(state) {
     return;
   }
 
-  const key = frames[tickCount % frames.length];
+  const key = frames[Math.floor(tickCount / 2) % frames.length];
   if (key !== currentFx) {
     currentFx = key;
     const fxImg = decodeImage(FX_B64[key], fxCache, key);
@@ -633,26 +633,26 @@ function tick() {
   let dy = 0;
   let dx = 0;
   if (state === "tap") {
-    dy = (tickCount % 2 === 0) ? -10 : -3;
-    setBodyTransform(0, 1.06, 0.94);
+    dy = (tickCount % 2 === 0) ? -12 : -3;
+    setBodyTransform(0, 1.08, 0.92);
   } else if (state === "notify") {
-    dy = (tickCount % 2 === 0) ? -8 : 0;
+    dy = (tickCount % 2 === 0) ? -10 : 0;
     setBodyTransform(0, 1.0, 1.0);
   } else if (state === "music") {
-    dy = (tickCount % 2 === 0) ? -6 : 0;
-    setBodyTransform((tickCount % 2 === 0) ? -0.06 : 0.06, 1.0, 1.0);
+    dy = (tickCount % 2 === 0) ? -7 : 0;
+    setBodyTransform((tickCount % 2 === 0) ? -0.07 : 0.07, 1.0, 1.0);
   } else if (state === "silent_pout") {
-    dx = (tickCount % 4 === 0) ? -3 : (tickCount % 4 === 1 ? 3 : 0);
-    const puff = (tickCount % 2 === 0) ? 0.92 : 0.98;
-    setBodyTransform((tickCount % 2 === 0) ? -0.05 : 0.05, 1.05, puff);
+    dx = (tickCount % 2 === 0) ? -3 : 3;
+    const puff = (tickCount % 2 === 0) ? 0.91 : 0.99;
+    setBodyTransform((tickCount % 2 === 0) ? -0.06 : 0.06, 1.06, puff);
   } else if (state === "charge") {
-    dy = (tickCount % 4 === 0) ? -3 : 0;
+    dy = (tickCount % 2 === 0) ? -4 : 0;
     setBodyTransform(0, 1.0, 1.0);
   } else if (state === "idle" && pref("wander")) {
-    dy = (tickCount % 10 === 0) ? -4 : 0;
-    if (tickCount % 24 === 0) facingLeft = !facingLeft;
+    dy = (tickCount % 6 === 0) ? -5 : 0;
+    if (tickCount % 18 === 0) facingLeft = !facingLeft;
     dx = facingLeft ? -4 : 0;
-    setBodyTransform(0, 1.0, (tickCount % 6 === 0) ? 0.97 : 1.0);
+    setBodyTransform(0, 1.0, (tickCount % 4 === 0) ? 0.96 : 1.0);
   } else {
     setBodyTransform(0, 1.0, 1.0);
   }
@@ -674,7 +674,7 @@ function start() {
   setupSystemHooks();
   applyPrefs();
   if (!stopLoop) {
-    stopLoop = every(0.32, tick);
+    stopLoop = every(0.14, tick);
   }
 }
 
@@ -687,7 +687,7 @@ onSwitch((on) => {
   if (petWin) petWin.setHidden_(!active);
   if (active) {
     applyPrefs();
-    if (!stopLoop) stopLoop = every(0.32, tick);
+    if (!stopLoop) stopLoop = every(0.14, tick);
   } else {
     isAnimatingFlight = false;
     if (stopLoop) {
