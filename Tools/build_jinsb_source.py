@@ -80,8 +80,10 @@ def inject_embedded_assets(tweak_js: str) -> str:
 
 
 def main() -> None:
-    make_square_icon(CAT_ICON, SRC / "icon.png", 128)
-    make_square_icon(CAT_ICON, SRC / "tweaks" / "PixelPet" / "icon.png", 128)
+    pet_icon = SRC / "tweaks" / "PixelPet" / "icon.png"
+    make_square_icon(CAT_ICON, pet_icon, 128)
+    if not (SRC / "icon.png").exists():
+        make_square_icon(CAT_ICON, SRC / "icon.png", 128)
 
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -91,36 +93,48 @@ def main() -> None:
     src_meta = json.loads((SRC / "source.json").read_text(encoding="utf-8"))
     shutil.copyfile(SRC / "icon.png", OUT / "icon.png")
 
-    pkg_dir = SRC / "tweaks" / "PixelPet"
-    pkg_meta = json.loads((pkg_dir / "package.json").read_text(encoding="utf-8"))
-    raw_js = (pkg_dir / "tweak.js").read_text(encoding="utf-8")
-    final_js = inject_embedded_assets(raw_js)
-
     index_keys = ("id", "name", "version", "author", "description", "section", "only", "app")
-    body = {k: pkg_meta[k] for k in index_keys if k in pkg_meta}
-    body["prefs"] = pkg_meta.get("prefs", [])
-    body["script"] = final_js
-    data = json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8")
+    packages = []
+    tweak_root = SRC / "tweaks"
+    for pkg_dir in sorted(p for p in tweak_root.iterdir() if p.is_dir()):
+        meta_path = pkg_dir / "package.json"
+        js_path = pkg_dir / "tweak.js"
+        if not meta_path.is_file() or not js_path.is_file():
+            continue
+        pkg_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        raw_js = js_path.read_text(encoding="utf-8")
+        if pkg_meta.get("id") == "com.fluxxis.pixelpet":
+            raw_js = inject_embedded_assets(raw_js)
 
-    rel = f"packages/{pkg_meta['id']}-{pkg_meta['version']}.json"
-    (OUT / rel).write_bytes(data)
+        body = {k: pkg_meta[k] for k in index_keys if k in pkg_meta}
+        body["prefs"] = pkg_meta.get("prefs", [])
+        body["script"] = raw_js
+        data = json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8")
+        if len(data) > 2 * 1024 * 1024:
+            raise RuntimeError(f"{pkg_meta['id']} package exceeds 2 MB ({len(data)} bytes)")
 
-    icon_rel = f"icons/{pkg_meta['id']}.png"
-    shutil.copyfile(pkg_dir / "icon.png", OUT / icon_rel)
+        rel = f"packages/{pkg_meta['id']}-{pkg_meta['version']}.json"
+        (OUT / rel).write_bytes(data)
 
-    entry = {k: pkg_meta[k] for k in index_keys if k in pkg_meta}
-    entry["file"] = rel
-    entry["sha256"] = hashlib.sha256(data).hexdigest()
-    entry["icon"] = icon_rel
+        entry = {k: pkg_meta[k] for k in index_keys if k in pkg_meta}
+        entry["file"] = rel
+        entry["sha256"] = hashlib.sha256(data).hexdigest()
+        icon_src = pkg_dir / "icon.png"
+        if icon_src.is_file():
+            icon_rel = f"icons/{pkg_meta['id']}.png"
+            shutil.copyfile(icon_src, OUT / icon_rel)
+            entry["icon"] = icon_rel
+        packages.append(entry)
+        print(f"[ok] {pkg_meta['id']} {pkg_meta['version']} ({len(data)} bytes)")
 
     repo = {
         "name": src_meta["name"],
         "description": src_meta.get("description", ""),
         "icon": "icon.png",
-        "packages": [entry],
+        "packages": packages,
     }
     (OUT / "repo.json").write_text(json.dumps(repo, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"[ok] Built {OUT / 'repo.json'} (pkg_bytes={len(data)}, sha256={entry['sha256'][:12]}...)")
+    print(f"[ok] Built {OUT / 'repo.json'} ({len(packages)} packages)")
 
 
 if __name__ == "__main__":

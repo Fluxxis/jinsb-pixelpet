@@ -1,0 +1,67 @@
+{
+  "id": "com.fluxxis.lineageqs",
+  "name": "LineageQS",
+  "version": "1.0",
+  "author": "Lumid / Fluxxis",
+  "section": "Control Center",
+  "description": "Android-style Control Center for iOS 27. Pick an accent colour in jinsb. Mobile Data toggles the SIM/eSIM already chosen for internet and does not close the panel.",
+  "prefs": [
+    {
+      "key": "accentColor",
+      "title": "Accent Color",
+      "kind": "choice",
+      "default": "Blue",
+      "options": [
+        "Blue",
+        "Sky Blue",
+        "Cyan",
+        "Teal",
+        "Mint",
+        "Emerald",
+        "Lime",
+        "Amber",
+        "Gold",
+        "Orange",
+        "Coral",
+        "Rose",
+        "Red",
+        "Raspberry",
+        "Pink",
+        "Sakura",
+        "Magenta",
+        "Violet",
+        "Grape",
+        "Lavender",
+        "Indigo",
+        "Navy",
+        "Slate",
+        "Graphite",
+        "Monochrome",
+        "White / Black",
+        "Custom Hex"
+      ]
+    },
+    {
+      "key": "customHex",
+      "title": "Custom HEX (#RRGGBB)",
+      "kind": "text",
+      "default": "#FF6B9D"
+    },
+    {
+      "key": "panelTint",
+      "title": "Tint panel with accent (Light Mode)",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "compact",
+      "title": "Compact tiles",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "kind": "note",
+      "title": "Tap a tile to toggle. Mobile Data uses the line already selected for internet (eSIM or SIM) and keeps Control Center open. Hold a tile to open its Settings page."
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "name": "PixelPet by Fluxxis",
-  "description": "Floating pixel-art pet overlay for iOS 27 with 24 characters (boys, animals, girls) and reactions to charging, battery, music, night and silent mode.",
+  "name": "Fluxxis Repo",
+  "description": "PixelPet & LineageQS (custom accent colors + Dual-SIM/eSIM Mobile Data fix) for jinsb (iOS 27).",
   "icon": "icon.png"
 }
