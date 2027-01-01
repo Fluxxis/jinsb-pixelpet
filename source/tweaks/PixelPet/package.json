@@ -1,10 +1,10 @@
 {
   "id": "com.fluxxis.pixelpet",
   "name": "PixelPet",
-  "version": "1.1",
+  "version": "1.2",
   "author": "Fluxxis",
   "section": "Home Screen",
-  "description": "Floating pixel-art companion (24 characters: boys, animals, girls). Reacts to charging, low battery, music, night time and silent mode.",
+  "description": "Draggable floating pixel-art companion (24 characters: boys, animals, girls). Reacts to tap, drag, charging, low battery, music, night, notifications and silent mode.",
   "prefs": [
     {
       "key": "character",
@@ -43,7 +43,7 @@
       "title": "Size (pt)",
       "kind": "slider",
       "default": 76,
-      "min": 44,
+      "min": 48,
       "max": 140,
       "step": 4
     },
@@ -57,22 +57,10 @@
       "step": 5
     },
     {
-      "key": "posX",
-      "title": "Position X (%)",
-      "kind": "slider",
-      "default": 86,
-      "min": 8,
-      "max": 92,
-      "step": 2
-    },
-    {
-      "key": "posY",
-      "title": "Position Y (%)",
-      "kind": "slider",
-      "default": 20,
-      "min": 10,
-      "max": 86,
-      "step": 2
+      "key": "snapToEdge",
+      "title": "Snap to screen edge after drag",
+      "kind": "switch",
+      "default": true
     },
     {
       "key": "silentPout",
@@ -87,8 +75,32 @@
       "default": true
     },
     {
+      "key": "doubleTapNext",
+      "title": "Double-tap switches character",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "posX",
+      "title": "Reset Position X (%)",
+      "kind": "slider",
+      "default": 86,
+      "min": 8,
+      "max": 92,
+      "step": 2
+    },
+    {
+      "key": "posY",
+      "title": "Reset Position Y (%)",
+      "kind": "slider",
+      "default": 22,
+      "min": 12,
+      "max": 86,
+      "step": 2
+    },
+    {
       "kind": "note",
-      "title": "Sprites are fetched from github.com/Fluxxis/jinsb-pixelpet on first switch and cached in memory."
+      "title": "Drag the pet anywhere on screen! Tap to react, double-tap to cycle character. All 24 sprites are bundled offline."
     }
   ]
 }

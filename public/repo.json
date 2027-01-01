@@ -6,12 +6,12 @@
   {
    "id": "com.fluxxis.pixelpet",
    "name": "PixelPet",
-   "version": "1.1",
+   "version": "1.2",
    "author": "Fluxxis",
-   "description": "Floating pixel-art companion (24 characters: boys, animals, girls). Reacts to charging, low battery, music, night time and silent mode.",
+   "description": "Draggable floating pixel-art companion (24 characters: boys, animals, girls). Reacts to tap, drag, charging, low battery, music, night, notifications and silent mode.",
    "section": "Home Screen",
-   "file": "packages/com.fluxxis.pixelpet-1.1.json",
-   "sha256": "eef2d3e05db8faa8cd4031b5d9c5d58817114d454acee54f6965999ad996c345",
+   "file": "packages/com.fluxxis.pixelpet-1.2.json",
+   "sha256": "15c4f77ddfc28ea06e08858f712a13509c7049410bade2db6a173a709ae33579",
    "icon": "icons/com.fluxxis.pixelpet.png"
   }
  ]

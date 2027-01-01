@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Build public/ jinsb source folder matching 34306/jinsb/tools/make_source.py."""
+"""Build public/ jinsb source folder matching 34306/jinsb/tools/make_source.py.
+
+Also quantizes and embeds all 24 character PNGs + 7 FX PNGs directly inside the
+generated package script so SpringBoard needs zero network calls.
+"""
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import io
 import json
 import shutil
 from pathlib import Path
@@ -12,7 +18,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "source"
 OUT = ROOT / "public"
-CAT_ICON = ROOT / "Resources" / "PixelPet" / "characters" / "animal_cat" / "base.png"
+RES = ROOT / "Resources" / "PixelPet"
+CAT_ICON = RES / "characters" / "animal_cat" / "base.png"
 
 
 def make_square_icon(src_path: Path, dst_path: Path, size: int = 128) -> None:
@@ -24,15 +31,58 @@ def make_square_icon(src_path: Path, dst_path: Path, size: int = 128) -> None:
     nh = max(1, int(img.height * scale))
     resized = img.resize((nw, nh), Image.Resampling.NEAREST)
     canvas.alpha_composite(resized, ((size - nw) // 2, (size - nh) // 2))
-    canvas.save(dst_path, "PNG")
+    canvas.save(dst_path, "PNG", optimize=True)
+
+
+def encode_sprite_b64(path: Path, max_height: int | None = None) -> str:
+    img = Image.open(path).convert("RGBA")
+    if max_height is not None and img.height > max_height:
+        scale = max_height / img.height
+        nw = max(1, int(round(img.width * scale)))
+        nh = max(1, int(round(img.height * scale)))
+        img = img.resize((nw, nh), Image.Resampling.NEAREST)
+    quantized = img.quantize(colors=128, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    buf = io.BytesIO()
+    quantized.save(buf, "PNG", optimize=True)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def build_embedded_assets_block() -> str:
+    catalog = json.loads((RES / "catalog.json").read_text(encoding="utf-8"))
+    chars_b64: dict[str, str] = {}
+    char_order: list[str] = []
+    for entry in catalog["characters"]:
+        cid = entry["id"]
+        char_path = RES / entry["image"]
+        chars_b64[cid] = encode_sprite_b64(char_path, max_height=110)
+        char_order.append(cid)
+
+    fx_b64: dict[str, str] = {}
+    for fx_path in sorted((RES / "fx").glob("*.png")):
+        fx_b64[fx_path.stem] = encode_sprite_b64(fx_path, max_height=None)
+
+    return (
+        f"const CHARS_B64 = {json.dumps(chars_b64, separators=(',', ':'))};\n"
+        f"const FX_B64 = {json.dumps(fx_b64, separators=(',', ':'))};\n"
+        f"const CHAR_ORDER = {json.dumps(char_order, separators=(',', ':'))};"
+    )
+
+
+def inject_embedded_assets(tweak_js: str) -> str:
+    placeholder = (
+        "const CHARS_B64 = {};\n"
+        "const FX_B64 = {};\n"
+        "const CHAR_ORDER = [];"
+    )
+    if placeholder not in tweak_js:
+        raise RuntimeError("Missing embedded assets placeholder in tweak.js")
+    return tweak_js.replace(placeholder, build_embedded_assets_block(), 1)
 
 
 def main() -> None:
-    # Generate crisp pixel-art icons
     make_square_icon(CAT_ICON, SRC / "icon.png", 128)
     make_square_icon(CAT_ICON, SRC / "tweaks" / "PixelPet" / "icon.png", 128)
 
-    # Clear & rebuild public/
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "packages").mkdir(parents=True, exist_ok=True)
@@ -43,12 +93,13 @@ def main() -> None:
 
     pkg_dir = SRC / "tweaks" / "PixelPet"
     pkg_meta = json.loads((pkg_dir / "package.json").read_text(encoding="utf-8"))
-    tweak_js = (pkg_dir / "tweak.js").read_text(encoding="utf-8")
+    raw_js = (pkg_dir / "tweak.js").read_text(encoding="utf-8")
+    final_js = inject_embedded_assets(raw_js)
 
     index_keys = ("id", "name", "version", "author", "description", "section", "only", "app")
     body = {k: pkg_meta[k] for k in index_keys if k in pkg_meta}
     body["prefs"] = pkg_meta.get("prefs", [])
-    body["script"] = tweak_js
+    body["script"] = final_js
     data = json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8")
 
     rel = f"packages/{pkg_meta['id']}-{pkg_meta['version']}.json"
@@ -69,7 +120,7 @@ def main() -> None:
         "packages": [entry],
     }
     (OUT / "repo.json").write_text(json.dumps(repo, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"[ok] Built {OUT / 'repo.json'} (sha256={entry['sha256'][:12]}...)")
+    print(f"[ok] Built {OUT / 'repo.json'} (pkg_bytes={len(data)}, sha256={entry['sha256'][:12]}...)")
 
 
 if __name__ == "__main__":
