@@ -1,4 +1,4 @@
-// Qennnt Windows 1.3 for 34306/jinsb (iOS 27)
+// Qennnt Windows 1.4 for 34306/jinsb (iOS 27)
 // Hold an app card in the switcher to open that app in a small live window.
 
 const TAG = 0x51574E;
@@ -83,16 +83,91 @@ function loadPos(bid) {
 function appFor(bid) {
   return attempt("app", () => cls("SBApplicationController").sharedInstance().applicationWithBundleIdentifier_(bid), null);
 }
+function kvc(obj, key) {
+  if (!obj) return null;
+  try { return obj.valueForKey_(key); } catch (e) { return null; }
+}
+function looksLikeScene(obj) {
+  return !!(obj && (has(obj, "layerManager") || (has(obj, "settings") && has(obj, "identifier"))));
+}
+function unwrapScene(obj) {
+  if (!obj) return null;
+  if (looksLikeScene(obj)) return obj;
+  if (has(obj, "scene")) {
+    const scene = attempt("unwrap", () => obj.scene(), null);
+    if (looksLikeScene(scene)) return scene;
+  }
+  return null;
+}
 function sceneFromApp(app) {
   if (!app) return null;
   for (const sel of ["mainScene", "defaultScene", "scene"]) {
-    const scene = attempt(sel, () => has(app, sel) ? app.call(sel) : null, null);
+    const scene = unwrapScene(attempt(sel, () => has(app, sel) ? app.call(sel) : null, null));
     if (scene) return scene;
   }
   const scenes = attempt("scenes", () => has(app, "scenes") ? asList(app.scenes()) : [], []);
-  if (scenes.length) return scenes[0];
-  const handle = attempt("handle", () => has(app, "mainSceneHandle") ? app.mainSceneHandle() : (has(app, "sceneHandle") ? app.sceneHandle() : null), null);
-  if (handle && has(handle, "scene")) return attempt("handle.scene", () => handle.scene(), null);
+  for (const item of scenes) {
+    const scene = unwrapScene(item);
+    if (scene) return scene;
+  }
+  for (const sel of ["mainSceneHandle", "sceneHandle", "_mainSceneHandle"]) {
+    const handle = attempt(sel, () => has(app, sel) ? app.call(sel) : kvc(app, sel), null);
+    const scene = unwrapScene(handle);
+    if (scene) return scene;
+  }
+  return unwrapScene(kvc(app, "_mainScene")) || unwrapScene(kvc(app, "_scene"));
+}
+function sceneInMap(map, bid) {
+  if (!map || !bid) return null;
+  if (has(map, "objectForKey:")) {
+    const direct = unwrapScene(attempt("map", () => map.objectForKey_(bid), null));
+    if (direct) return direct;
+  }
+  const keys = has(map, "allKeys") ? asList(attempt("keys", () => map.allKeys(), [])) : [];
+  for (const key of keys) {
+    if (String(key).indexOf(bid) < 0) continue;
+    const scene = unwrapScene(attempt("mapKey", () => map.objectForKey_(key), null));
+    if (scene) return scene;
+  }
+  const values = has(map, "allValues") ? asList(attempt("values", () => map.allValues(), [])) : [];
+  for (const handle of values) {
+    const sid = sceneIdOf(handle) || attempt("sid", () => has(handle, "sceneIdentifier") ? String(handle.sceneIdentifier() || "") : "", "");
+    const app = has(handle, "application") ? attempt("happ", () => handle.application(), null) : null;
+    const appBid = app && has(app, "bundleIdentifier") ? String(app.bundleIdentifier() || "") : "";
+    if ((sid && sid.indexOf(bid) >= 0) || appBid === bid) {
+      const scene = unwrapScene(handle);
+      if (scene) return scene;
+    }
+  }
+  return null;
+}
+function sceneFromView(view) {
+  let v = view;
+  for (let i = 0; i < 12 && v; i++) {
+    const direct = unwrapScene(v);
+    if (direct) return direct;
+    for (const sel of ["scene", "sceneHandle", "_sceneHandle"]) {
+      if (!has(v, sel)) continue;
+      const scene = unwrapScene(attempt(sel, () => v.call(sel), null));
+      if (scene) return scene;
+    }
+    v = attempt("super", () => v.superview(), null);
+  }
+  return null;
+}
+function sceneFromLiveViews(bid) {
+  for (const name of ["SBDeviceApplicationSceneView", "_SBDeviceApplicationSceneView", "SBApplicationSceneView", "_UISceneLayerHostContainerView", "_UISceneHostingView", "_UIScenePresentationView"]) {
+    if (!cls(name)) continue;
+    for (const view of views(name)) {
+      const scene = sceneFromView(view);
+      if (!scene) continue;
+      const sid = sceneIdOf(scene);
+      if (sid && sid.indexOf(bid) >= 0) return scene;
+      const handle = attempt("liveHandle", () => has(view, "sceneHandle") ? view.sceneHandle() : null, null);
+      const app = handle && has(handle, "application") ? attempt("liveApp", () => handle.application(), null) : null;
+      if (app && has(app, "bundleIdentifier") && String(app.bundleIdentifier()) === bid) return scene;
+    }
+  }
   return null;
 }
 function sceneManager() {
@@ -123,15 +198,26 @@ function sceneIdOf(scene) {
   return "";
 }
 function sceneFor(bid) {
+  const live = sceneFromLiveViews(bid);
+  if (live) return live;
   const fromApp = sceneFromApp(appFor(bid));
   if (fromApp) return fromApp;
   const mgr = sceneManager();
   if (!mgr) return null;
+  for (const key of ["_scenesByID", "_scenes", "_persistentMapSceneIdentityToSceneHandle", "_transientMapSceneIdentityToSceneHandle"]) {
+    const found = sceneInMap(kvc(mgr, key), bid);
+    if (found) return found;
+  }
+  const workspace = kvc(mgr, "_workspace");
+  for (const key of ["_allScenesByID", "_scenesByIdentifier", "_scenesByID"]) {
+    const found = sceneInMap(kvc(workspace, key), bid);
+    if (found) return found;
+  }
   for (const sel of ["sceneWithIdentifier:", "sceneFromIdentity:", "existingSceneWithIdentifier:"]) {
     if (!has(mgr, sel)) continue;
     const direct = attempt(sel, () => mgr.call(sel, bid), null);
-    if (direct && has(direct, "scene")) return direct.scene() || direct;
-    if (direct) return direct;
+    const scene = unwrapScene(direct);
+    if (scene) return scene;
   }
   if (has(mgr, "existingSceneHandleForSceneIdentifier:")) {
     const handle = attempt("handleId", () => mgr.existingSceneHandleForSceneIdentifier_(bid), null);
@@ -171,13 +257,38 @@ function setSceneLive(scene, on, size) {
     pushSettings(scene, settings);
   });
 }
+function prepareHost(view) {
+  if (!view) return null;
+  attempt("present", () => {
+    if (!has(view, "_setPresentationContext:")) return;
+    const C = cls("UIScenePresentationContext");
+    if (!C || !C.instancesRespondToSelector_("_initWithDefaultValues")) return;
+    const ctx = C.alloc()._initWithDefaultValues();
+    if (ctx) view._setPresentationContext_(ctx);
+  });
+  attempt("rebuild", () => {
+    if (has(view, "_rebuildLayersForReason:")) view._rebuildLayersForReason_("QennntWindows");
+  });
+  attempt("layers", () => {
+    const hosted = has(view, "scene") ? view.scene() : null;
+    if (!hosted || !has(hosted, "layerManager") || !has(view, "_createHostViewForLayer:")) return;
+    const layers = asList(hosted.layerManager().layers());
+    for (const layer of layers) {
+      const host = view._createHostViewForLayer_(layer);
+      if (host) view.addSubview_(host);
+    }
+  });
+  return view;
+}
 function hostViewFor(scene) {
+  scene = unwrapScene(scene);
   if (!scene) return null;
   const makers = [
     ["_UISceneLayerHostContainerView", (C) => {
-      const v = C.alloc();
-      if (C.instancesRespondToSelector_("initWithScene:debugDescription:")) return v.initWithScene_debugDescription_(scene, "QennntWindows");
-      if (C.instancesRespondToSelector_("initWithScene:")) return v.initWithScene_(scene);
+      if (C.instancesRespondToSelector_("initWithScene:debugDescription:")) {
+        return C.alloc().initWithScene_debugDescription_(scene, "QennntWindows");
+      }
+      if (C.instancesRespondToSelector_("initWithScene:")) return C.alloc().initWithScene_(scene);
       return null;
     }],
     ["_UIScenePresentationView", (C) => {
@@ -188,19 +299,19 @@ function hostViewFor(scene) {
   for (const [name, make] of makers) {
     const C = cls(name);
     if (!C) continue;
-    const view = attempt(name, () => make(C), null);
-    if (!view) continue;
-    attempt("layers", () => {
-      const hosted = has(view, "scene") ? view.scene() : scene;
-      if (!hosted || !has(hosted, "layerManager") || !has(view, "_createHostViewForLayer:")) return;
-      const layers = asList(hosted.layerManager().layers());
-      for (const layer of layers) {
-        const host = view._createHostViewForLayer_(layer);
-        if (host) view.addSubview_(host);
-      }
-    });
-    return view;
+    const view = prepareHost(attempt(name, () => make(C), null));
+    if (view) { say("host", name); return view; }
   }
+  const hosted = attempt("hostManager", () => {
+    if (!has(scene, "hostManager")) return null;
+    const hm = scene.hostManager();
+    if (!hm) return null;
+    if (has(hm, "enableHostingForRequester:orderFront:")) hm.enableHostingForRequester_orderFront_("QennntWindows", 1);
+    if (has(hm, "hostViewForRequester:enableAndOrderFront:")) return hm.hostViewForRequester_enableAndOrderFront_("QennntWindows", 1);
+    return null;
+  }, null);
+  if (hosted) { say("host", "hostManager"); return hosted; }
+  say("host failed", sceneIdOf(scene) || "scene");
   return null;
 }
 function goHome() {
@@ -341,21 +452,21 @@ function retryHost(bid, left) {
   const item = windows[bid];
   if (!item || item.content || left <= 0) return;
   if (!item.scene) item.scene = sceneFor(bid);
-  if (!item.scene) { after(0.25, () => retryHost(bid, left - 1)); return; }
+  if (!item.scene) { say("retry no scene", bid); after(0.25, () => retryHost(bid, left - 1)); return; }
   setSceneLive(item.scene, true, screenSize());
   const content = hostViewFor(item.scene);
   if (content) { attachContent(item, content); say("host ready", bid); return; }
   after(0.25, () => retryHost(bid, left - 1));
 }
-function createWindow(bid, fromSwitcher) {
+function createWindow(bid, fromSwitcher, knownScene) {
   try {
-    return openWindow(bid, fromSwitcher);
+    return openWindow(bid, fromSwitcher, knownScene);
   } catch (e) {
     say("create", bid, e);
     return false;
   }
 }
-function openWindow(bid, fromSwitcher) {
+function openWindow(bid, fromSwitcher, knownScene) {
   if (!active || !bid || bid === "com.apple.springboard") return false;
   if (windows[bid]) {
     bringFront(windows[bid]);
@@ -365,8 +476,9 @@ function openWindow(bid, fromSwitcher) {
   const maxN = Math.max(1, Number(pref("maxWindows") || 3));
   if (Object.keys(windows).length >= maxN) { say("window limit"); return false; }
 
-  const scene = sceneFor(bid);
+  const scene = unwrapScene(knownScene) || sceneFor(bid);
   if (!scene) say("no scene for", bid);
+  else say("scene", bid, sceneIdOf(scene) || "yes");
   if (scene) setSceneLive(scene, true, screenSize());
   const content = scene ? hostViewFor(scene) : null;
   if (!content) say("no host view yet", bid);
@@ -446,8 +558,8 @@ function openWindow(bid, fromSwitcher) {
   layoutItem(item);
   win.setHidden_(0);
   try { win.makeKeyAndVisible(); } catch (e) {}
-  if (!content) retryHost(bid, 8);
-  if (fromSwitcher) dismissSwitcher();
+  if (!content) retryHost(bid, 10);
+  if (fromSwitcher) after(0.35, dismissSwitcher);
   else goHome();
   say("window", bid, content ? (reflow ? "reflow" : "scale") : "waiting");
   return true;
@@ -598,7 +710,7 @@ function openHeldCard(view) {
   const bid = bundleFromSwitcher(view);
   say("hold card", bid || "unknown");
   if (!bid) return false;
-  return createWindow(bid, true);
+  return createWindow(bid, true, sceneFromView(view));
 }
 function cancelPress() {
   press = null;
@@ -617,14 +729,15 @@ function watchSwitcherTouch(win, event) {
     const bid = bundleFromSwitcher(hit);
     if (!bid) { cancelPress(); return; }
     const gen = ++pressGen;
-    press = { bid, x, y, gen };
+    press = { bid, x, y, gen, hit };
     say("card touch", bid);
     after(0.42, () => {
       if (!press || press.gen !== gen) return;
       const held = press.bid;
+      const hitView = press.hit;
       press = null;
       say("held", held);
-      createWindow(held, true);
+      createWindow(held, true, sceneFromView(hitView) || sceneFromLiveViews(held));
     });
   } else if (press && phase === 1) {
     if (Math.abs(x - press.x) > 18 || Math.abs(y - press.y) > 18) cancelPress();
@@ -636,6 +749,7 @@ function keepAlive() {
   if (!active) return;
   for (const bid of Object.keys(windows)) {
     const item = windows[bid];
+    if (!item.content) retryHost(bid, 1);
     const size = item.reflow && !item.minimized ? [item.w, Math.max(1, item.h - BAR_H)] : screenSize();
     setSceneLive(item.scene, true, size);
   }
@@ -695,7 +809,7 @@ function start() {
   setupHooks();
   startTimers();
   scanGestures();
-  say("1.3 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
+  say("1.4 ready", cls("SBFluidSwitcherItemContainer") ? "switcher" : "no switcher class", cls("_UISceneLayerHostContainerView") ? "host" : "no host class");
 }
 
 onSwitch((on) => {
