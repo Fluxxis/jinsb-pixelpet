@@ -1,5 +1,8 @@
-// PixelPet tweak.js v2.3 for 34306/jinsb (iOS 27)
-// Whole glued sprites (24 chars) + smooth throw/glide physics + 17 RPG emotion bubble frames.
+// PixelPet tweak.js v2.4 for 34306/jinsb (iOS 27)
+// Uses LineageQS patterns:
+//   - native UIPanGestureRecognizer / UITapGestureRecognizer (no global UIWindow sendEvent: hook)
+//   - UIView beginAnimations:context: inside gesture hook for GPU-interpolated glide & throw
+//   - scene.controlCenterController().systemAgent().isRingerMuted() for reliable iOS 27 silent mode
 // Repo: https://github.com/Fluxxis/jinsb-pixelpet
 
 // __EMBEDDED_ASSETS__ (filled by Tools/build_jinsb_source.py)
@@ -13,16 +16,23 @@ const PREF_POS_X = "com.fluxxis.pixelpet.savedX";
 const PREF_POS_Y = "com.fluxxis.pixelpet.savedY";
 const PREF_CHAR = "com.fluxxis.pixelpet.savedChar";
 
+// Safe idle UIResponder selectors (same trick as LineageQS)
+const SEL_PAN = "updateUserActivityState:";
+const SEL_TAP = "buildMenuWithBuilder:";
+
 const UIApplication = cls("UIApplication");
 const UIWindow = cls("UIWindow");
 const UIWindowScene = cls("UIWindowScene");
 const UIViewController = cls("UIViewController");
+const UIView = cls("UIView");
 const UIImageView = cls("UIImageView");
 const UIImage = cls("UIImage");
 const UILabel = cls("UILabel");
 const UIColor = cls("UIColor");
 const UIFont = cls("UIFont");
 const UIScreen = cls("UIScreen");
+const UIPanGestureRecognizer = cls("UIPanGestureRecognizer");
+const UITapGestureRecognizer = cls("UITapGestureRecognizer");
 const NSData = cls("NSData");
 const NSDate = cls("NSDate");
 const NSCalendar = cls("NSCalendar");
@@ -45,7 +55,7 @@ let currentFx = "";
 let active = true;
 let tickCount = 0;
 let stopLoop = null;
-let stopPhysics = null;
+let inHook = false;
 
 let baseX = 300;
 let baseY = 140;
@@ -60,22 +70,15 @@ let lastPrefChar = "";
 let lastPrefPosX = null;
 let lastPrefPosY = null;
 
-// Gesture & physics state
+// Gesture & reaction state
 let isDragging = false;
 let isAnimatingFlight = false;
-let dragMoved = false;
-let dragStartTouchX = 0;
-let dragStartTouchY = 0;
 let dragStartWinX = 0;
 let dragStartWinY = 0;
-let lastMoveX = 0;
-let lastMoveY = 0;
-let lastMoveAt = 0;
-let velX = 0;
-let velY = 0;
 let lastTapAt = 0;
 let tapUntil = 0;
 let notifyUntil = 0;
+let flightUntil = 0;
 let silentHookState = null;
 
 function screenSize() {
@@ -165,6 +168,20 @@ function loadDefaultsPos() {
   return null;
 }
 
+function animated(seconds, fn, delay) {
+  if (!inHook || !UIView) return fn();
+  UIView.call("beginAnimations:context:", null, null);
+  try {
+    UIView.call("setAnimationDuration:", seconds);
+    UIView.call("setAnimationCurve:", 2); // easeOut
+    UIView.call("setAnimationBeginsFromCurrentState:", true);
+    if (delay) UIView.call("setAnimationDelay:", delay);
+    fn();
+  } finally {
+    UIView.commitAnimations();
+  }
+}
+
 function setBodyTransform(angle, sx, sy) {
   try {
     const c = Math.cos(angle);
@@ -174,119 +191,44 @@ function setBodyTransform(angle, sx, sy) {
   } catch (e) {}
 }
 
-function stopFlightAnimation() {
-  if (stopPhysics) {
-    stopPhysics();
-    stopPhysics = null;
+function systemAgent() {
+  try {
+    const s = (petWin && petWin.windowScene) ? petWin.windowScene() : findScene();
+    if (!s || !s.controlCenterController) return null;
+    const cc = s.controlCenterController();
+    if (!cc || !cc.systemAgent) return null;
+    return cc.systemAgent();
+  } catch (e) {
+    return null;
   }
-  isAnimatingFlight = false;
 }
 
-function animateGlideTo(targetX, targetY, durationSec) {
-  stopFlightAnimation();
-  isAnimatingFlight = true;
-  const startX = baseX;
-  const startY = baseY;
-  const startAt = Date.now();
-  const durMs = Math.max(120, durationSec * 1000);
-
-  stopPhysics = every(0.016, () => {
-    if (!petWin || isDragging) {
-      stopFlightAnimation();
-      return;
+function isSilentMode() {
+  // 1. Primary (proven by LineageQS on iOS 27): CC systemAgent().isRingerMuted()
+  try {
+    const agent = systemAgent();
+    if (agent && agent.isRingerMuted) {
+      return !!agent.isRingerMuted();
     }
-    const t = Math.min(1, (Date.now() - startAt) / durMs);
-    const inv = 1 - t;
-    const ease = 1 - inv * inv * inv;
-    baseX = startX + (targetX - startX) * ease;
-    baseY = startY + (targetY - startY) * ease;
-    petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
-    setBodyTransform((targetX - baseX) * 0.004, 1.0, 1.0);
+  } catch (e) {}
 
-    if (t >= 1) {
-      baseX = targetX;
-      baseY = targetY;
-      petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
-      setBodyTransform(0, 1.0, 1.0);
-      saveDefaultsPos(baseX, baseY);
-      stopFlightAnimation();
-    }
-  });
-}
+  // 2. Hooked SBRingerControl state
+  if (silentHookState !== null) return silentHookState;
 
-function startThrowPhysics(initVx, initVy) {
-  stopFlightAnimation();
-  isAnimatingFlight = true;
-
-  let pvx = Math.max(-2400, Math.min(2400, initVx * 1.10));
-  let pvy = Math.max(-2400, Math.min(2400, initVy * 1.10));
-  let lastT = Date.now();
-
-  const sz = screenSize();
-  const minX = 4;
-  const maxX = Math.max(minX, sz[0] - winW - 4);
-  const minY = 48;
-  const maxY = Math.max(minY, sz[1] - winH - 28);
-
-  stopPhysics = every(0.016, () => {
-    if (!petWin || isDragging) {
-      stopFlightAnimation();
-      return;
-    }
-    const now = Date.now();
-    const dt = Math.min(0.032, Math.max(0.008, (now - lastT) / 1000.0));
-    lastT = now;
-
-    baseX += pvx * dt;
-    baseY += pvy * dt;
-
-    let bounced = false;
-    if (baseX < minX) {
-      baseX = minX;
-      pvx = Math.abs(pvx) * 0.58;
-      bounced = true;
-    } else if (baseX > maxX) {
-      baseX = maxX;
-      pvx = -Math.abs(pvx) * 0.58;
-      bounced = true;
-    }
-    if (baseY < minY) {
-      baseY = minY;
-      pvy = Math.abs(pvy) * 0.58;
-      bounced = true;
-    } else if (baseY > maxY) {
-      baseY = maxY;
-      pvy = -Math.abs(pvy) * 0.58;
-      bounced = true;
-    }
-
-    const damping = Math.pow(0.055, dt);
-    pvx *= damping;
-    pvy *= damping;
-
-    if (Math.abs(pvx) > 25) facingLeft = pvx < 0;
-    const tilt = Math.max(-0.40, Math.min(0.40, pvx / 1400.0));
-    const stretch = bounced ? 0.88 : Math.min(1.10, 1.0 + Math.hypot(pvx, pvy) / 18000.0);
-    setBodyTransform(tilt, 1.0 / stretch, stretch);
-    petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
-
-    if (Math.hypot(pvx, pvy) < 75) {
-      if (pref("snapToEdge")) {
-        const mid = sz[0] * 0.5;
-        const targetX = (baseX + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
-        const clamped = clampOrigin(targetX, baseY);
-        animateGlideTo(clamped[0], clamped[1], 0.28);
-      } else {
-        const clamped = clampOrigin(baseX, baseY);
-        baseX = clamped[0];
-        baseY = clamped[1];
-        petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
-        setBodyTransform(0, 1.0, 1.0);
-        saveDefaultsPos(baseX, baseY);
-        stopFlightAnimation();
+  // 3. Fallback: SpringBoard ringerControl()
+  try {
+    if (SBApp) {
+      const app = SBApp.sharedApplication();
+      if (app && app.ringerControl) {
+        const rc = app.ringerControl();
+        if (rc) {
+          try { return !!rc._accessibilityIsRingerMuted(); } catch (e) {}
+          try { return !!rc.isRingerMuted(); } catch (e) {}
+        }
       }
     }
-  });
+  } catch (e) {}
+  return false;
 }
 
 function ensureWindow() {
@@ -304,16 +246,18 @@ function ensureWindow() {
     petWin.setClipsToBounds_(false);
 
     rootVC = UIViewController.alloc().init();
-    rootVC.view().setBackgroundColor_(UIColor.clearColor());
-    rootVC.view().setUserInteractionEnabled_(true);
-    rootVC.view().setClipsToBounds_(false);
+    const rv = rootVC.view();
+    rv.setTag_(PET_TAG);
+    rv.setBackgroundColor_(UIColor.clearColor());
+    rv.setUserInteractionEnabled_(true);
+    rv.setClipsToBounds_(false);
     petWin.setRootViewController_(rootVC);
 
     bodyView = UIImageView.alloc().initWithFrame_([0, fxTopPad, winW, winH - fxTopPad]);
-    bodyView.setContentMode_(1); // UIViewContentModeScaleAspectFit
+    bodyView.setContentMode_(1);
     bodyView.setUserInteractionEnabled_(false);
     setNearest(bodyView);
-    rootVC.view().addSubview_(bodyView);
+    rv.addSubview_(bodyView);
 
     fallbackLabel = UILabel.alloc().initWithFrame_([0, fxTopPad + 20, winW, 30]);
     fallbackLabel.setText_("(=^o^=)");
@@ -322,18 +266,29 @@ function ensureWindow() {
     fallbackLabel.setBackgroundColor_(UIColor.colorWithWhite_alpha_(0.12, 0.78));
     fallbackLabel.setFont_(UIFont.monospacedSystemFontOfSize_weight_(12, 0.6));
     fallbackLabel.setHidden_(true);
-    rootVC.view().addSubview_(fallbackLabel);
+    rv.addSubview_(fallbackLabel);
 
     fxView = UIImageView.alloc().initWithFrame_([0, 0, fxWidth, fxHeight]);
     fxView.setContentMode_(1);
     fxView.setHidden_(true);
     fxView.setUserInteractionEnabled_(false);
     setNearest(fxView);
-    rootVC.view().addSubview_(fxView);
+    rv.addSubview_(fxView);
+
+    // Native gesture recognizers targeting our own rootVC (zero global sendEvent: overhead!)
+    if (UIPanGestureRecognizer) {
+      const pan = UIPanGestureRecognizer.alloc().initWithTarget_action_(rootVC, SEL_PAN);
+      pan.setMaximumNumberOfTouches_(1);
+      rv.addGestureRecognizer_(pan);
+    }
+    if (UITapGestureRecognizer) {
+      const tap = UITapGestureRecognizer.alloc().initWithTarget_action_(rootVC, SEL_TAP);
+      rv.addGestureRecognizer_(tap);
+    }
 
     petWin.setHidden_(false);
     whenGone(petWin, "setHidden:", 1);
-    log("PixelPet v2.3 window ready");
+    log("PixelPet v2.4 ready (native gestures + CC systemAgent)");
     return true;
   } catch (e) {
     log("PixelPet ensureWindow err: " + e);
@@ -405,113 +360,117 @@ function applyPrefs() {
   petWin.setHidden_(!active);
 }
 
-// ---------------- Touch / Drag / Throw / Tap ----------------
-function setupTouchHooks() {
-  hook("UIWindow", "sendEvent:", (self, orig, event) => {
-    if (!petWin || Number(self.tag()) !== PET_TAG) {
-      orig();
-      return;
+// ---------------- Native Gesture Handlers (run inside hook with UIView animations) ----------------
+function isOurSender(sender) {
+  try {
+    if (!sender || !petWin) return false;
+    const v = sender.view ? sender.view() : null;
+    return v && Number(v.tag()) === PET_TAG;
+  } catch (e) {
+    return false;
+  }
+}
+
+function handlePan(pan) {
+  const st = Number(pan.state());
+  if (st === 1) { // Began
+    isDragging = true;
+    isAnimatingFlight = false;
+    const f = petWin.frame();
+    dragStartWinX = f[0];
+    dragStartWinY = f[1];
+    updateEmotionBubble("drag");
+    animated(0.12, () => setBodyTransform(0, 1.08, 1.08));
+  } else if (st === 2) { // Changed
+    const tr = pan.translationInView_(petWin.windowScene() ? petWin : rootVC.view());
+    const vel = pan.velocityInView_(rootVC.view());
+    if (Math.abs(vel[0]) > 40) facingLeft = vel[0] < 0;
+
+    const next = clampOrigin(dragStartWinX + tr[0], dragStartWinY + tr[1]);
+    baseX = next[0];
+    baseY = next[1];
+    petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
+
+    const tilt = Math.max(-0.28, Math.min(0.28, vel[0] / 1400.0));
+    setBodyTransform(tilt, 1.06, 1.06);
+  } else if (st === 3 || st === 4 || st === 5) { // Ended / Cancelled / Failed
+    isDragging = false;
+    const vel = pan.velocityInView_(rootVC.view());
+    const vx = vel[0] || 0;
+    const vy = vel[1] || 0;
+    const speed = Math.hypot(vx, vy);
+
+    // Project target smoothly across the screen using velocity (GPU-interpolated!)
+    const throwFactor = speed > 300 ? 0.36 : 0.08;
+    let tx = baseX + vx * throwFactor;
+    let ty = baseY + vy * throwFactor;
+
+    const sz = screenSize();
+    if (pref("snapToEdge")) {
+      const mid = sz[0] * 0.5;
+      tx = (tx + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
     }
-    try {
-      const touches = event ? event.allTouches() : null;
-      const touch = touches ? touches.anyObject() : null;
-      if (!touch) {
-        orig();
-        return;
-      }
 
-      const phase = Number(touch.phase());
-      const loc = touch.locationInView_(self);
-      const wf = self.frame();
-      const screenX = wf[0] + loc[0];
-      const screenY = wf[1] + loc[1];
-      const now = Date.now();
+    const target = clampOrigin(tx, ty);
+    const dist = Math.hypot(target[0] - baseX, target[1] - baseY);
+    const dur = Math.max(0.24, Math.min(0.58, dist / 900.0 + 0.16));
 
-      if (phase === 0) { // Began
-        stopFlightAnimation();
-        isDragging = true;
-        dragMoved = false;
-        dragStartTouchX = screenX;
-        dragStartTouchY = screenY;
-        dragStartWinX = wf[0];
-        dragStartWinY = wf[1];
-        lastMoveX = screenX;
-        lastMoveY = screenY;
-        lastMoveAt = now;
-        velX = 0;
-        velY = 0;
-        setBodyTransform(0, 1.06, 1.06);
-      } else if (phase === 1) { // Moved
-        const dx = screenX - dragStartTouchX;
-        const dy = screenY - dragStartTouchY;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+    if (Math.abs(vx) > 40) facingLeft = vx < 0;
+    baseX = target[0];
+    baseY = target[1];
+    isAnimatingFlight = true;
+    flightUntil = Date.now() + Math.round(dur * 1000) + 40;
+    saveDefaultsPos(baseX, baseY);
 
-        const moveDist = Math.hypot(screenX - lastMoveX, screenY - lastMoveY);
-        const dt = Math.max(0.008, (now - lastMoveAt) / 1000.0);
-        if (moveDist >= 1.5) {
-          const instVx = (screenX - lastMoveX) / dt;
-          const instVy = (screenY - lastMoveY) / dt;
-          velX = velX * 0.4 + instVx * 0.6;
-          velY = velY * 0.4 + instVy * 0.6;
-          lastMoveX = screenX;
-          lastMoveY = screenY;
-          lastMoveAt = now;
-          if (Math.abs(velX) > 40) facingLeft = velX < 0;
-        }
-
-        const next = clampOrigin(dragStartWinX + dx, dragStartWinY + dy);
-        baseX = next[0];
-        baseY = next[1];
-        self.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
-
-        const tilt = Math.max(-0.28, Math.min(0.28, velX / 1500.0));
-        setBodyTransform(tilt, 1.06, 1.06);
-      } else if (phase === 3 || phase === 4) { // Ended / Cancelled
-        isDragging = false;
-        if (now - lastMoveAt > 110) {
-          velX *= 0.25;
-          velY *= 0.25;
-        }
-
-        if (dragMoved) {
-          const speed = Math.hypot(velX, velY);
-          if (speed > 170) {
-            startThrowPhysics(velX, velY);
-          } else if (pref("snapToEdge")) {
-            const sz = screenSize();
-            const mid = sz[0] * 0.5;
-            const targetX = (baseX + winW * 0.5 < mid) ? 6 : (sz[0] - winW - 6);
-            const snapped = clampOrigin(targetX, baseY);
-            animateGlideTo(snapped[0], snapped[1], 0.26);
-          } else {
-            setBodyTransform(0, 1.0, 1.0);
-            saveDefaultsPos(baseX, baseY);
-          }
-        } else if (phase === 3) {
-          setBodyTransform(0, 1.0, 1.0);
-          if (pref("doubleTapNext") && (now - lastTapAt) < 380 && CHAR_ORDER.length > 1) {
-            lastTapAt = 0;
-            const idx = CHAR_ORDER.indexOf(activeCharId);
-            const nextId = CHAR_ORDER[(idx + 1) % CHAR_ORDER.length];
-            setCharacterImage(nextId);
-            try { NSUserDefaults.standardUserDefaults().setObject_forKey_(nextId, PREF_CHAR); } catch (e) {}
-          } else {
-            lastTapAt = now;
-          }
-          tapUntil = now + 950;
-          try {
-            const Gen = cls("UIImpactFeedbackGenerator");
-            if (Gen) Gen.alloc().initWithStyle_(0).impactOccurred();
-          } catch (e) {}
-          tick();
-        } else {
-          setBodyTransform(0, 1.0, 1.0);
-        }
-      }
-    } catch (e) {
-      isDragging = false;
+    animated(dur, () => {
+      petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
       setBodyTransform(0, 1.0, 1.0);
-    }
+    });
+  }
+}
+
+function handleTap() {
+  const now = Date.now();
+  if (pref("doubleTapNext") && (now - lastTapAt) < 380 && CHAR_ORDER.length > 1) {
+    lastTapAt = 0;
+    const idx = CHAR_ORDER.indexOf(activeCharId);
+    const nextId = CHAR_ORDER[(idx + 1) % CHAR_ORDER.length];
+    setCharacterImage(nextId);
+    try { NSUserDefaults.standardUserDefaults().setObject_forKey_(nextId, PREF_CHAR); } catch (e) {}
+  } else {
+    lastTapAt = now;
+  }
+  tapUntil = now + 950;
+  try {
+    const Gen = cls("UIImpactFeedbackGenerator");
+    if (Gen) Gen.alloc().initWithStyle_(0).impactOccurred();
+  } catch (e) {}
+
+  updateEmotionBubble("tap");
+  animated(0.18, () => {
+    petWin.setFrame_([Math.round(baseX), Math.round(baseY - 12), winW, winH]);
+    setBodyTransform(0, 1.10, 0.90);
+  });
+  after(0.18, () => {
+    if (!petWin || isDragging || isAnimatingFlight) return;
+    petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
+    setBodyTransform(0, 1.0, 1.0);
+  });
+}
+
+function setupGestureHooks() {
+  hook("UIViewController", SEL_PAN, (self, orig, sender) => {
+    if (!isOurSender(sender)) { orig(); return; }
+    inHook = true;
+    try { handlePan(sender); } catch (e) { log("PixelPet pan err: " + e); }
+    finally { inHook = false; }
+  });
+
+  hook("UIViewController", SEL_TAP, (self, orig, sender) => {
+    if (!isOurSender(sender)) { orig(); return; }
+    inHook = true;
+    try { handleTap(); } catch (e) { log("PixelPet tap err: " + e); }
+    finally { inHook = false; }
   });
 }
 
@@ -565,23 +524,6 @@ function isMusicPlaying() {
   } catch (e) {
     return false;
   }
-}
-
-function isSilentMode() {
-  if (silentHookState !== null) return silentHookState;
-  try {
-    if (SBApp) {
-      const app = SBApp.sharedApplication();
-      if (app && app.ringerControl) {
-        const rc = app.ringerControl();
-        if (rc) {
-          try { return !!rc._accessibilityIsRingerMuted(); } catch (e) {}
-          try { return !!rc.isRingerMuted(); } catch (e) {}
-        }
-      }
-    }
-  } catch (e) {}
-  return false;
 }
 
 function currentHour() {
@@ -666,6 +608,10 @@ function tick() {
   if (!active || !petWin || !bodyView) return;
   tickCount++;
 
+  if (isAnimatingFlight && Date.now() >= flightUntil) {
+    isAnimatingFlight = false;
+  }
+
   if ((tickCount & 3) === 0) {
     try {
       const s = petWin.windowScene();
@@ -716,7 +662,7 @@ function tick() {
 }
 
 function start() {
-  log("PixelPet v2.3 starting (whole sprites, silent=" + isSilentMode() + ")");
+  log("PixelPet v2.4 starting (silent=" + isSilentMode() + ")");
   try {
     const savedChar = NSUserDefaults.standardUserDefaults().stringForKey_(PREF_CHAR);
     if (savedChar && CHARS_B64[savedChar]) activeCharId = savedChar;
@@ -724,7 +670,7 @@ function start() {
   } catch (e) {
     activeCharId = pref("character") || "animal_cat";
   }
-  setupTouchHooks();
+  setupGestureHooks();
   setupSystemHooks();
   applyPrefs();
   if (!stopLoop) {
@@ -743,7 +689,7 @@ onSwitch((on) => {
     applyPrefs();
     if (!stopLoop) stopLoop = every(0.32, tick);
   } else {
-    stopFlightAnimation();
+    isAnimatingFlight = false;
     if (stopLoop) {
       stopLoop();
       stopLoop = null;
