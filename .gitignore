@@ -1,4 +1,5 @@
 __pycache__/
 *.pyc
 Tools/preview_grid.png
+Tools/fx_preview.png
 .DS_Store

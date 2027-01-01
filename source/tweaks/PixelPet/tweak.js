@@ -50,7 +50,10 @@ let stopPhysics = null;
 let baseX = 300;
 let baseY = 140;
 let winW = 64;
-let winH = 92;
+let winH = 104;
+let fxTopPad = 28;
+let fxWidth = 36;
+let fxHeight = 27;
 let facingLeft = false;
 
 let lastPrefChar = "";
@@ -370,8 +373,11 @@ function applyPrefs() {
   const sz = screenSize();
   const viewW = Math.max(48, Math.round(size * 0.74));
   const viewH = size;
+  fxWidth = Math.max(30, Math.min(46, Math.round(viewW * 0.68)));
+  fxHeight = Math.round(fxWidth * 0.75);
+  fxTopPad = fxHeight + 2;
   winW = viewW;
-  winH = viewH + 16;
+  winH = viewH + fxTopPad;
 
   const sliderChanged = (lastPrefPosX !== null && (pxPct !== lastPrefPosX || pyPct !== lastPrefPosY));
   lastPrefPosX = pxPct;
@@ -388,11 +394,11 @@ function applyPrefs() {
   petWin.setFrame_([Math.round(baseX), Math.round(baseY), winW, winH]);
   petWin.setAlpha_(opacity);
   rootVC.view().setFrame_([0, 0, winW, winH]);
-  bodyView.setFrame_([0, 16, viewW, viewH]);
-  fallbackLabel.setFrame_([0, Math.round(viewH * 0.35), viewW, 30]);
+  bodyView.setFrame_([0, fxTopPad, viewW, viewH]);
+  fallbackLabel.setFrame_([0, fxTopPad + Math.round(viewH * 0.35), viewW, 30]);
 
-  const fxSize = Math.max(20, Math.min(34, Math.round(viewW * 0.48)));
-  fxView.setFrame_([viewW - fxSize + 2, 0, fxSize, fxSize]);
+  const fxX = Math.max(0, Math.round((viewW - fxWidth) * 0.5) + 4);
+  fxView.setFrame_([fxX, 2, fxWidth, fxHeight]);
 
   if (prefChar !== lastPrefChar) {
     lastPrefChar = prefChar;
@@ -626,15 +632,43 @@ function resolveState() {
   return "idle";
 }
 
-function fxForState(state) {
-  if (state === "tap") return "fx_heart";
-  if (state === "notify") return "fx_alert";
-  if (state === "silent_pout") return "fx_mute_bubble";
-  if (state === "music") return "fx_note";
-  if (state === "charge") return "fx_bolt";
-  if (state === "low_battery") return "fx_lowbat";
-  if (state === "sleep") return "fx_zzz";
-  return "";
+function fxFramesForState(state) {
+  if (state === "drag") return ["fx_dizzy", "fx_dizzy_1"];
+  if (state === "tap") return ["fx_heart", "fx_heart_1"];
+  if (state === "notify") return ["fx_alert", "fx_alert_1"];
+  if (state === "silent_pout") return ["fx_mute_bubble", "fx_mute_bubble_1", "fx_mute_bubble_2"];
+  if (state === "music") return ["fx_note", "fx_note_1"];
+  if (state === "charge") return ["fx_bolt", "fx_bolt_1"];
+  if (state === "low_battery") return ["fx_lowbat", "fx_lowbat_1"];
+  if (state === "sleep") return ["fx_zzz", "fx_zzz_1"];
+  return null;
+}
+
+function updateEmotionBubble(state) {
+  const frames = fxFramesForState(state);
+  if (!frames || !frames.length) {
+    if (currentFx !== "") {
+      currentFx = "";
+      fxView.setHidden_(true);
+    }
+    return;
+  }
+
+  const key = frames[tickCount % frames.length];
+  if (key !== currentFx) {
+    currentFx = key;
+    const fxImg = decodeImage(FX_B64[key], fxCache, key);
+    if (fxImg) {
+      fxView.setImage_(fxImg);
+      fxView.setHidden_(false);
+    } else {
+      fxView.setHidden_(true);
+    }
+  }
+
+  const fxX = Math.max(0, Math.round((winW - fxWidth) * 0.5) + 4);
+  const fxDy = (tickCount % 2 === 0) ? 0 : 2;
+  fxView.setFrame_([fxX, fxDy, fxWidth, fxHeight]);
 }
 
 function tick() {
@@ -656,22 +690,7 @@ function tick() {
   }
 
   const state = resolveState();
-  const fxName = fxForState(state);
-
-  if (fxName !== currentFx) {
-    currentFx = fxName;
-    if (fxName) {
-      const fxImg = decodeImage(FX_B64[fxName], fxCache, fxName);
-      if (fxImg) {
-        fxView.setImage_(fxImg);
-        fxView.setHidden_(false);
-      } else {
-        fxView.setHidden_(true);
-      }
-    } else {
-      fxView.setHidden_(true);
-    }
-  }
+  updateEmotionBubble(state);
 
   if (isDragging || isAnimatingFlight) return;
 
@@ -705,12 +724,6 @@ function tick() {
 
   const next = clampOrigin(baseX + dx, baseY + dy);
   petWin.setFrame_([Math.round(next[0]), Math.round(next[1]), winW, winH]);
-
-  if (fxName) {
-    const fxW = fxView.frame()[2];
-    const fxDy = (tickCount % 2 === 0) ? -2 : 0;
-    fxView.setFrame_([winW - fxW + 2, 2 + fxDy, fxW, fxW]);
-  }
 }
 
 function start() {

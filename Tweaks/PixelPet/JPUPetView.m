@@ -39,9 +39,12 @@
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat fxSize = MAX(22.0, MIN(34.0, self.bounds.size.width * 0.44));
-    self.bodyView.frame = CGRectMake(0, 12, self.bounds.size.width, MAX(20, self.bounds.size.height - 12));
-    self.fxView.frame = CGRectMake(self.bounds.size.width - fxSize + 4, -4, fxSize, fxSize);
+    CGFloat fxW = MAX(28.0, MIN(44.0, self.bounds.size.width * 0.68));
+    CGFloat fxH = round(fxW * 0.75);
+    CGFloat topPad = fxH + 2.0;
+    self.bodyView.frame = CGRectMake(0, topPad, self.bounds.size.width, MAX(20, self.bounds.size.height - topPad));
+    CGFloat fxX = MAX(0.0, round((self.bounds.size.width - fxW) * 0.5) + 4.0);
+    self.fxView.frame = CGRectMake(fxX, 0, fxW, fxH);
 }
 
 - (void)configureWithCharacterId:(NSString *)characterId scale:(CGFloat)scale {
@@ -50,8 +53,10 @@
     CGFloat ratio = meta ? meta.aspectRatio : 0.6;
     CGFloat targetHeight = 82.0 * MAX(0.75, MIN(2.0, scale));
     CGFloat targetWidth = MAX(48.0, round(targetHeight * ratio));
+    CGFloat fxW = MAX(28.0, MIN(44.0, targetWidth * 0.68));
+    CGFloat topPad = round(fxW * 0.75) + 2.0;
 
-    CGRect bounds = CGRectMake(0, 0, targetWidth, targetHeight + 12);
+    CGRect bounds = CGRectMake(0, 0, targetWidth, targetHeight + topPad);
     CGPoint center = self.center;
     self.bounds = bounds;
     if (!CGPointEqualToPoint(center, CGPointZero)) {

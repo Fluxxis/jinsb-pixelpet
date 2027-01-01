@@ -8,6 +8,7 @@ static NSString *const kJPUFxAnimKey = @"com.jinsb.pixelpet.fxAnim";
 
 + (nullable NSString *)fxIconNameForState:(JPUPetState)state {
     switch (state) {
+        case JPUPetStateDragging: return @"fx_dizzy";
         case JPUPetStateSleep: return @"fx_zzz";
         case JPUPetStateCharge: return @"fx_bolt";
         case JPUPetStateLowBattery: return @"fx_lowbat";
@@ -169,6 +170,7 @@ static NSString *const kJPUFxAnimKey = @"com.jinsb.pixelpet.fxAnim";
             break;
         }
         case JPUPetStateDragging: {
+            [self applyPulseFX:fxLayer minScale:0.9 maxScale:1.15 duration:0.45];
             break;
         }
     }
