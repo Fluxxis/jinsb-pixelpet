@@ -80,13 +80,13 @@ function clearShell(view, depth) {
 function paintFill(view, restart) {
  const window = view.window();
  if (!window) return;
- let cap = window.viewWithTag_(TAG + 3);
- if (cap && (!on || restart)) { cap.removeFromSuperview(); cap = null; }
+ let cap = view.viewWithTag_(TAG + 3) || window.viewWithTag_(TAG + 3);
+ if (cap && (!on || restart || cap.superview() !== view)) { cap.removeFromSuperview(); cap = null; }
  const hex = fillHex();
  const show = on && hex !== 0x000000 && !opened(view);
  if (!show) { if (cap) cap.setHidden_(true); return; }
  if (!cap) {
-  cap = cls("UIView").alloc().initWithFrame_([0, 0, 10, 10]);
+  cap = cls("UIView").alloc().initWithFrame_(view.bounds());
   cap.setTag_(TAG + 3);
   cap.setUserInteractionEnabled_(false);
   cap.setClipsToBounds_(true);
@@ -94,13 +94,13 @@ function paintFill(view, restart) {
   const lines = cls("UIImageView").alloc().initWithImage_(image);
   lines.setFrame_([0, 0, 800, 200]);
   cap.addSubview_(lines);
-  window.addSubview_(cap);
+  view.addSubview_(cap);
  }
- const f = islandFrame(view);
- if (f[2] > 280 || f[3] > 50) { if (cap) cap.setHidden_(true); return; }
- const music = busy([view]) || hasLiveContent(view, 0);
- cap.setFrame_(f);
- cap.layer().setCornerRadius_(Math.min(f[2], f[3]) / 2);
+ const b = view.bounds();
+ if (b[2] > 280 || b[3] > 50) { cap.setHidden_(true); return; }
+ const music = busy([view]);
+ cap.setFrame_(b);
+ cap.layer().setCornerRadius_(Math.min(b[2], b[3]) / 2);
  cap.setBackgroundColor_(color(hex));
  cap.setOpaque_(true);
  cap.setHidden_(false);
@@ -113,11 +113,8 @@ function paintFill(view, restart) {
    flow(lines.layer());
   }
  }
- if (music) {
-  clearShell(view, 0);
-  window.insertSubview_atIndex_(cap, 0);
-  try { window.bringSubviewToFront_(windowHost(view)); } catch (e) { log("Island Topo host:", e); }
- } else window.bringSubviewToFront_(cap);
+ if (music) view.insertSubview_atIndex_(cap, 0);
+ else view.bringSubviewToFront_(cap);
 }
 
 function islands() {
