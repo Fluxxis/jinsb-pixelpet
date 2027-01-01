@@ -1,10 +1,11 @@
 // LineageQS for 34306/jinsb (iOS 27)
-// Android-style Control Center overlay with selectable accent colours.
-// Mobile Data toggles the preferred data SIM/eSIM and must not dismiss CC.
+// Own overlay window on top of Control Center. Stock CC is hidden only
+// after the overlay is actually on screen, and restored if anything fails.
 
 const OVERLAY_TAG = 880001;
 const TILE_TAG0 = 880100;
 const SLIDER_TAG = 880200;
+const DISMISS_TAG = 880300;
 const FW_LOADED = {};
 
 const ACCENTS = {
@@ -50,6 +51,12 @@ const TILES = [
   { id: "night", title: "Night Light", symbol: "sun.max.fill", settings: "prefs:root=DISPLAY&path=BLUE_LIGHT_REDUCTION" }
 ];
 
+const STOCK_VIEW_CLASSES = [
+  "CCUIHeaderPocketView",
+  "CCUIPagingView",
+  "CCUIModuleCollectionView"
+];
+
 const UIColor = cls("UIColor");
 const UIFont = cls("UIFont");
 const UIView = cls("UIView");
@@ -57,25 +64,33 @@ const UILabel = cls("UILabel");
 const UIImage = cls("UIImage");
 const UIImageView = cls("UIImageView");
 const UIScreen = cls("UIScreen");
+const UIWindow = cls("UIWindow");
+const UIWindowScene = cls("UIWindowScene");
+const UIViewController = cls("UIViewController");
 const NSBundle = cls("NSBundle");
-const NSNumber = cls("NSNumber");
 const UIApplication = cls("UIApplication");
 
+let overlayWin = null;
+let overlayVC = null;
 let overlay = null;
-let overlayHost = null;
 let tileViews = [];
 let brightTrack = null;
 let brightFill = null;
 let clockLabel = null;
 let subLabel = null;
 let mediaLabel = null;
+let grabber = null;
 let active = true;
-let attached = false;
+let overlayShown = false;
+let stockHidden = false;
 let holdDismissUntil = 0;
 let lastAccent = "";
 let lastDark = null;
 let stopPoll = null;
 let gesturesReady = false;
+let hooksReady = false;
+let blueLightClient = null;
+let brightClient = null;
 
 function now() { return Date.now(); }
 function holdingCC() { return now() < holdDismissUntil; }
@@ -86,10 +101,8 @@ function loadFw(path) {
   try {
     const b = NSBundle.bundleWithPath_(path);
     if (b && !b.isLoaded()) b.load();
-    FW_LOADED[path] = true;
-  } catch (e) {
-    FW_LOADED[path] = true;
-  }
+  } catch (e) {}
+  FW_LOADED[path] = true;
 }
 
 function tryCls(name, fws) {
@@ -97,6 +110,29 @@ function tryCls(name, fws) {
   if (c) return c;
   if (fws) for (const p of fws) loadFw(p);
   return cls(name);
+}
+
+function asList(obj) {
+  if (!obj) return [];
+  if (Array.isArray(obj)) return obj;
+  try {
+    if (typeof obj.count === "function") {
+      const n = Number(obj.count());
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(obj.objectAtIndex_(i));
+      return out;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function className(obj) {
+  if (!obj) return "";
+  try {
+    const c = obj.class();
+    if (c) return String(c);
+  } catch (e) {}
+  try { return String(obj); } catch (e) { return ""; }
 }
 
 function screenSize() {
@@ -163,7 +199,7 @@ function theme() {
   const tint = pref("panelTint") !== false && !dark;
   return {
     dark,
-    panel: dark ? rgba(28, 27, 31, 0.92) : (tint ? rgba(rgb[0], rgb[1], rgb[2], 0.10) : rgba(255, 251, 254, 0.94)),
+    panel: dark ? rgba(28, 27, 31, 0.96) : (tint ? rgba(Math.min(255, rgb[0] + 180), Math.min(255, rgb[1] + 180), Math.min(255, rgb[2] + 180), 0.96) : rgba(255, 251, 254, 0.96)),
     tileOff: dark ? rgba(43, 41, 48, 1) : rgba(230, 224, 233, 1),
     text: dark ? rgba(230, 224, 233, 1) : rgba(28, 27, 31, 1),
     muted: dark ? rgba(202, 196, 208, 0.85) : rgba(73, 69, 79, 0.9),
@@ -190,52 +226,120 @@ function has(obj, sel) {
   try { return !!(obj && obj.respondsToSelector_(sel)); } catch (e) { return false; }
 }
 
+function findScene() {
+  let best = null;
+  let most = -1;
+  try {
+    const app = UIApplication.sharedApplication();
+    for (const s of asList(app.connectedScenes().allObjects())) {
+      if (UIWindowScene && !s.isKindOfClass_(UIWindowScene)) continue;
+      let score = 0;
+      try { if (Number(s.activationState()) === 0) score += 1; } catch (e) {}
+      try { if (s.session().role() === "UIWindowSceneSessionRoleApplication") score += 2; } catch (e) {}
+      if (score > most) { most = score; best = s; }
+    }
+  } catch (e) {
+    log("LineageQS findScene: " + e);
+  }
+  return best;
+}
+
 function ccController() {
   return shared("SBControlCenterController", "sharedInstanceIfExists") ||
          shared("SBControlCenterController", "sharedInstance");
 }
 
-function ccWindows() {
-  const out = [];
+function allWindows() {
   try {
-    for (const w of views("SBControlCenterWindow")) out.push(w);
+    return asList(UIWindow.allWindowsIncludingInternalWindows_onlyVisibleWindows_(1, 0));
   } catch (e) {}
-  return out;
+  try {
+    return asList(UIApplication.sharedApplication().windows());
+  } catch (e) {}
+  return [];
 }
 
-function ccVisible() {
-  for (const w of ccWindows()) {
+function findCCWindow() {
+  try {
+    const found = views("SBControlCenterWindow");
+    const list = asList(found);
+    if (list.length) return list[0];
+  } catch (e) {}
+  for (const w of allWindows()) {
+    const n = className(w);
+    if (/ControlCenter/.test(n)) return w;
     try {
-      if (!w.hidden() && Number(w.alpha()) > 0.05) return true;
+      const vc = w.rootViewController();
+      if (vc && /ControlCenter|CCUIMain|CCUIModular/.test(className(vc))) return w;
     } catch (e) {}
   }
   try {
     const cc = ccController();
-    if (cc && has(cc, "isVisible")) return !!cc.isVisible();
+    if (cc && has(cc, "window")) {
+      const w = cc.window();
+      if (w) return w;
+    }
   } catch (e) {}
-  return false;
+  return null;
 }
 
-function hideStock(view, depth) {
-  if (!view || depth > 14) return;
+function ccPresented() {
+  const cc = ccController();
+  if (cc) {
+    try {
+      if (has(cc, "isPresented")) return !!cc.isPresented();
+    } catch (e) {}
+    try {
+      if (has(cc, "isVisible")) return !!cc.isVisible();
+    } catch (e) {}
+  }
+  const w = findCCWindow();
+  if (!w) return false;
   try {
-    if (Number(view.tag()) === OVERLAY_TAG) return;
-  } catch (e) {}
-  let name = "";
-  try { name = String(view); } catch (e) {}
-  if (/CCUIPaging|CCUIHeaderPocket|CCUIModuleCollection|CCUIStatusLabel|CCUIGallery|CCUIMenuModule|CCUIControlCenterContainer/.test(name)) {
-    try { view.setAlpha_(0); } catch (e) {}
-    try { view.setUserInteractionEnabled_(false); } catch (e) {}
+    if (w.hidden()) return false;
+    if (Number(w.alpha()) < 0.05) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function setStockHidden(hide) {
+  for (const name of STOCK_VIEW_CLASSES) {
+    try {
+      for (const v of asList(views(name))) {
+        try { v.setHidden_(hide ? 1 : 0); } catch (e) {}
+        try { v.setAlpha_(hide ? 0 : 1); } catch (e) {}
+        try { v.setUserInteractionEnabled_(hide ? 0 : 1); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  const win = findCCWindow();
+  if (win) hideStockTree(win, 0, hide);
+  stockHidden = !!hide;
+}
+
+function hideStockTree(view, depth, hide) {
+  if (!view || depth > 16) return;
+  try { if (Number(view.tag()) === OVERLAY_TAG) return; } catch (e) {}
+  const n = className(view);
+  if (/CCUIHeaderPocketView|CCUIPagingView|CCUIModuleCollectionView/.test(n)) {
+    try { view.setHidden_(hide ? 1 : 0); } catch (e) {}
+    try { view.setAlpha_(hide ? 0 : 1); } catch (e) {}
     return;
   }
-  let subs = [];
-  try { subs = view.subviews() || []; } catch (e) {}
-  if (subs && typeof subs.count === "function") {
-    const n = Number(subs.count());
-    for (let i = 0; i < n; i++) hideStock(subs.objectAtIndex_(i), depth + 1);
-    return;
+  for (const s of asList(view.subviews())) hideStockTree(s, depth + 1, hide);
+}
+
+function dismissCC() {
+  try {
+    const cc = ccController();
+    if (!cc) return;
+    if (has(cc, "dismissAnimated:")) cc.dismissAnimated_(1);
+    else if (has(cc, "dismissAnimated:completion:")) cc.dismissAnimated_completion_(1, null);
+  } catch (e) {
+    log("LineageQS dismiss: " + e);
   }
-  if (Array.isArray(subs)) for (const s of subs) hideStock(s, depth + 1);
 }
 
 // ---------- backends ----------
@@ -260,14 +364,18 @@ function focusMgr() {
   return shared("FCActivityManager", "sharedActivityManager");
 }
 function blueLight() {
+  if (blueLightClient) return blueLightClient;
   loadFw("/System/Library/PrivateFrameworks/CoreBrightness.framework");
   const c = cls("CBBlueLightClient");
-  return c ? c.new() : null;
+  blueLightClient = c ? c.alloc().init() : null;
+  return blueLightClient;
 }
 function brightnessClient() {
+  if (brightClient) return brightClient;
   loadFw("/System/Library/PrivateFrameworks/CoreBrightness.framework");
   const c = cls("BrightnessSystemClient");
-  return c ? c.new() : null;
+  brightClient = c ? c.alloc().init() : null;
+  return brightClient;
 }
 function ctClient() {
   const C = tryCls("CoreTelephonyClient", ["/System/Library/Frameworks/CoreTelephony.framework"]);
@@ -283,20 +391,19 @@ function dataCache() {
   try {
     if (has(C, "sharedInstance")) return C.sharedInstance();
   } catch (e) {}
-  try { return C.new(); } catch (e) { return null; }
+  try { return C.alloc().init(); } catch (e) { return null; }
 }
 
 function preferredDataContext(client) {
   if (!client) return null;
   const sels = [
     "getPreferredDataSubscriptionContextSync:",
-    "getCurrentDataSubscriptionContextSync:",
-    "getPreferredDataSubscriptionContextSync"
+    "getCurrentDataSubscriptionContextSync:"
   ];
   for (const sel of sels) {
     try {
       if (!has(client, sel)) continue;
-      const ctx = sel.endsWith(":") ? client[sel.replace(/:/g, "_")](null) : client[sel]();
+      const ctx = client[sel.replace(/:/g, "_")](null);
       if (ctx) return ctx;
     } catch (e) {}
   }
@@ -320,22 +427,6 @@ function cellRead() {
     if (cache) {
       if (has(cache, "isCellularDataEnabled")) return !!cache.isCellularDataEnabled();
       if (has(cache, "cellularDataEnabled")) return !!cache.cellularDataEnabled();
-    }
-  } catch (e) {}
-  try {
-    const client = ctClient();
-    const ctx = preferredDataContext(client);
-    if (client && ctx && has(client, "context:getCapability:with:")) {
-      const cap = client.context_getCapability_with_(ctx, "dataAllowed", null);
-      if (cap) {
-        try {
-          if (has(cap, "boolValue")) return !!cap.boolValue();
-        } catch (e) {}
-        try {
-          const en = cap.objectForKey_("kCTCapabilityEnabled") || cap.objectForKey_("enabled") || cap.objectForKey_("Enabled");
-          if (en != null) return !!Number(en);
-        } catch (e) {}
-      }
     }
   } catch (e) {}
   try {
@@ -366,19 +457,12 @@ function setCapabilityOnContext(client, ctx, want) {
       return true;
     }
   } catch (e) {}
-  try {
-    if (has(client, "setDataEnabled:forContext:error:")) {
-      client.setDataEnabled_forContext_error_(want ? 1 : 0, ctx, null);
-      return true;
-    }
-  } catch (e) {}
   return false;
 }
 
 function cellSet(want) {
   holdCC(2200);
   let ok = false;
-
   try {
     const client = ctClient();
     const ctx = preferredDataContext(client);
@@ -386,7 +470,6 @@ function cellSet(want) {
   } catch (e) {
     log("LineageQS CT set: " + e);
   }
-
   try {
     const cache = dataCache();
     if (cache) {
@@ -404,7 +487,6 @@ function cellSet(want) {
   } catch (e) {
     log("LineageQS cache set: " + e);
   }
-
   try {
     const tm = shared("SBTelephonyManager", "sharedTelephonyManager") || shared("SBTelephonyManager", "sharedInstance");
     if (tm) {
@@ -412,19 +494,6 @@ function cellSet(want) {
       else if (has(tm, "setIsCellularDataEnabled:")) { tm.setIsCellularDataEnabled_(want ? 1 : 0); ok = true; }
     }
   } catch (e) {}
-
-  if (!ok) {
-    try {
-      const mods = views("CCUIConnectivityCellularDataViewController");
-      const list = Array.isArray(mods) ? mods : [];
-      if (list.length && has(list[0], "_toggleState")) {
-        holdCC(2200);
-        list[0]._toggleState();
-        ok = true;
-      }
-    } catch (e) {}
-  }
-
   log("LineageQS mobile data -> " + (want ? "on" : "off") + " ok=" + ok);
   return ok;
 }
@@ -546,16 +615,12 @@ function openSettings(url) {
   try {
     const ws = shared("LSApplicationWorkspace", "defaultWorkspace");
     if (ws && has(ws, "openSensitiveURL:withOptions:")) {
-      const u = cls("NSURL").URLWithString_(url);
-      ws.openSensitiveURL_withOptions_(u, null);
+      ws.openSensitiveURL_withOptions_(cls("NSURL").URLWithString_(url), null);
       return;
     }
   } catch (e) {}
   try {
-    const app = UIApplication.sharedApplication();
-    const u = cls("NSURL").URLWithString_(url);
-    if (has(app, "openURL:options:completionHandler:")) app.openURL_options_completionHandler_(u, {}, null);
-    else if (has(app, "openURL:")) app.openURL_(u);
+    UIApplication.sharedApplication().openURL_(cls("NSURL").URLWithString_(url));
   } catch (e) {}
 }
 
@@ -567,9 +632,7 @@ function getBrightness() {
       if (v != null) return Math.max(0, Math.min(1, Number(v)));
     }
   } catch (e) {}
-  try {
-    return Math.max(0, Math.min(1, Number(UIScreen.mainScreen().brightness())));
-  } catch (e) {}
+  try { return Math.max(0, Math.min(1, Number(UIScreen.mainScreen().brightness()))); } catch (e) {}
   return 0.5;
 }
 
@@ -589,14 +652,7 @@ function mediaLine() {
   try {
     const m = shared("SBMediaController", "sharedInstance");
     if (!m || !m.isPlaying()) return "";
-    const nowp = has(m, "nowPlayingInfo") ? m.nowPlayingInfo() : null;
-    if (!nowp) return "Now playing";
-    const title = nowp.objectForKey_("kMRMediaRemoteNowPlayingInfoTitle") || nowp.objectForKey_("title");
-    const artist = nowp.objectForKey_("kMRMediaRemoteNowPlayingInfoArtist") || nowp.objectForKey_("artist");
-    const t = title ? String(title) : "";
-    const a = artist ? String(artist) : "";
-    if (t && a) return t + " — " + a;
-    return t || a || "Now playing";
+    return "Now playing";
   } catch (e) {}
   return "";
 }
@@ -604,7 +660,7 @@ function mediaLine() {
 function clockText() {
   try {
     const d = cls("NSDate").date();
-    const f = cls("NSDateFormatter").new();
+    const f = cls("NSDateFormatter").alloc().init();
     f.setDateFormat_("EEEE, d MMMM  •  HH:mm");
     return String(f.stringFromDate_(d));
   } catch (e) {}
@@ -612,29 +668,12 @@ function clockText() {
 }
 
 // ---------- overlay UI ----------
-function hostWindow() {
-  const wins = ccWindows();
-  for (const w of wins) {
-    try {
-      if (!w.hidden()) return w;
-    } catch (e) {}
+function hideOverlayWindow() {
+  overlayShown = false;
+  if (overlayWin) {
+    try { overlayWin.setHidden_(1); } catch (e) {}
   }
-  return wins[0] || null;
-}
-
-function clearOverlay() {
-  if (overlay) {
-    try { overlay.removeFromSuperview(); } catch (e) {}
-  }
-  overlay = null;
-  overlayHost = null;
-  tileViews = [];
-  brightTrack = null;
-  brightFill = null;
-  clockLabel = null;
-  subLabel = null;
-  mediaLabel = null;
-  attached = false;
+  if (stockHidden) setStockHidden(false);
 }
 
 function addTap(view, tag) {
@@ -661,7 +700,7 @@ function addPan(view, tag) {
 }
 
 function makeLabel(text, size, color, weight) {
-  const l = UILabel.new();
+  const l = UILabel.alloc().init();
   l.setText_(text);
   l.setTextColor_(color);
   try { l.setFont_(UIFont.systemFontOfSize_weight_(size, weight == null ? 0.23 : weight)); } catch (e) {
@@ -671,15 +710,16 @@ function makeLabel(text, size, color, weight) {
   return l;
 }
 
-function symbolImage(name, point, color) {
+function symbolImage(name, color) {
   try {
     const img = UIImage.systemImageNamed_(name);
     if (!img) return null;
     const templ = has(img, "imageWithRenderingMode:") ? img.imageWithRenderingMode_(2) : img;
-    const iv = UIImageView.new();
+    const iv = UIImageView.alloc().init();
     iv.setImage_(templ);
     iv.setTintColor_(color);
     iv.setContentMode_(1);
+    iv.setUserInteractionEnabled_(false);
     return iv;
   } catch (e) {
     return null;
@@ -691,6 +731,7 @@ function layoutOverlay() {
   const sz = screenSize();
   const W = sz[0];
   const H = sz[1];
+  if (overlayWin) overlayWin.setFrame_([0, 0, W, H]);
   overlay.setFrame_([0, 0, W, H]);
   const compact = !!pref("compact");
   const pad = 18;
@@ -702,7 +743,11 @@ function layoutOverlay() {
   const th = theme();
 
   overlay.setBackgroundColor_(th.panel);
-
+  if (grabber) {
+    grabber.setFrame_([(W - 42) / 2, 12, 42, 5]);
+    grabber.setBackgroundColor_(th.muted);
+    round(grabber, 2.5);
+  }
   if (clockLabel) {
     clockLabel.setFrame_([pad, top, W - pad * 2, 26]);
     clockLabel.setText_(clockText());
@@ -733,15 +778,6 @@ function layoutOverlay() {
     brightTrack.setFrame_([pad, sliderY, W - pad * 2, sliderH]);
     round(brightTrack, sliderH / 2);
     updateBrightFill();
-    try {
-      const subs = brightTrack.subviews() || [];
-      const arr = Array.isArray(subs) ? subs : [];
-      for (const s of arr) {
-        try {
-          if (Number(s.tag()) === SLIDER_TAG + 1) s.setFrame_([14, 12, 24, 24]);
-        } catch (e) {}
-      }
-    } catch (e) {}
   }
   if (mediaLabel) {
     mediaLabel.setFrame_([pad, sliderY + sliderH + 14, W - pad * 2, 22]);
@@ -752,15 +788,15 @@ function layoutOverlay() {
 
 function updateBrightFill() {
   if (!brightTrack || !brightFill) return;
-  const f = brightTrack.bounds ? brightTrack.bounds() : brightTrack.frame();
-  const w = f[2] || brightTrack.frame()[2];
-  const h = f[3] || 48;
-  const v = getBrightness();
-  brightFill.setFrame_([0, 0, Math.max(h, w * v), h]);
+  const fr = brightTrack.frame();
+  const w = fr[2] || 48;
+  const h = fr[3] || 48;
+  brightFill.setFrame_([0, 0, Math.max(h, w * getBrightness()), h]);
   round(brightFill, h / 2);
 }
 
 function paintTiles() {
+  if (!overlayShown) return;
   const th = theme();
   const onCol = accentColor(1);
   const icOn = onIconColor();
@@ -781,90 +817,119 @@ function paintTiles() {
   updateBrightFill();
 }
 
-function buildOverlay(host) {
-  if (!host) return;
-  clearOverlay();
-  const th = theme();
-  overlay = UIView.new();
-  overlay.setTag_(OVERLAY_TAG);
-  overlay.setUserInteractionEnabled_(true);
-  overlay.setBackgroundColor_(th.panel);
-  overlayHost = host;
-
-  clockLabel = makeLabel(clockText(), 20, th.text, 0.5);
-  overlay.addSubview_(clockLabel);
-
-  subLabel = makeLabel(String(pref("accentColor") || "Blue"), 13, accentColor(1), 0.3);
-  overlay.addSubview_(subLabel);
-
-  tileViews = [];
-  for (let i = 0; i < TILES.length; i++) {
-    const spec = TILES[i];
-    const box = UIView.new();
-    round(box, 26);
-    addTap(box, TILE_TAG0 + i);
-    const icon = symbolImage(spec.symbol, 22, th.text);
-    if (icon) box.addSubview_(icon);
-    const lab = makeLabel(spec.title, 11, th.text, 0.4);
-    lab.setTextAlignment_(1);
-    box.addSubview_(lab);
-    overlay.addSubview_(box);
-    tileViews.push({ box, icon, label: lab, spec });
-  }
-
-  brightTrack = UIView.new();
-  brightTrack.setBackgroundColor_(th.track);
-  addPan(brightTrack, SLIDER_TAG);
-  overlay.addSubview_(brightTrack);
-
-  brightFill = UIView.new();
-  brightFill.setBackgroundColor_(accentColor(1));
-  brightFill.setUserInteractionEnabled_(false);
-  brightTrack.addSubview_(brightFill);
-
-  const sun = symbolImage("sun.max.fill", 16, onIconColor());
-  if (sun) {
-    sun.setUserInteractionEnabled_(false);
-    brightTrack.addSubview_(sun);
-    sun.setTag_(SLIDER_TAG + 1);
-  }
-
-  mediaLabel = makeLabel("", 13, th.muted, 0.2);
-  overlay.addSubview_(mediaLabel);
-
+function ensureOverlayWindow() {
+  if (overlayWin && overlay) return true;
   try {
-    const root = host.rootViewController() ? host.rootViewController().view() : host;
-    hideStock(root, 0);
-    root.addSubview_(overlay);
-    root.bringSubviewToFront_(overlay);
-  } catch (e) {
-    try { host.addSubview_(overlay); } catch (err) {}
-  }
+    const sz = screenSize();
+    const scene = findScene();
+    const empty = UIWindow.alloc();
+    overlayWin = scene ? empty.initWithWindowScene_(scene) : empty.initWithFrame_([0, 0, sz[0], sz[1]]);
+    overlayWin.setTag_(OVERLAY_TAG);
+    overlayWin.setFrame_([0, 0, sz[0], sz[1]]);
+    overlayWin.setWindowLevel_(10000050);
+    overlayWin.setBackgroundColor_(UIColor.clearColor());
+    overlayWin.setOpaque_(0);
+    overlayWin.setUserInteractionEnabled_(true);
+    overlayWin.setHidden_(1);
 
-  attached = true;
-  layoutOverlay();
-  paintTiles();
+    overlayVC = UIViewController.alloc().init();
+    overlay = overlayVC.view();
+    overlay.setTag_(OVERLAY_TAG);
+    overlay.setUserInteractionEnabled_(true);
+    overlayWin.setRootViewController_(overlayVC);
+
+    const th = theme();
+    overlay.setBackgroundColor_(th.panel);
+
+    grabber = UIView.alloc().init();
+    grabber.setUserInteractionEnabled_(false);
+    overlay.addSubview_(grabber);
+
+    clockLabel = makeLabel(clockText(), 20, th.text, 0.5);
+    overlay.addSubview_(clockLabel);
+    subLabel = makeLabel(String(pref("accentColor") || "Blue"), 13, accentColor(1), 0.3);
+    overlay.addSubview_(subLabel);
+
+    tileViews = [];
+    for (let i = 0; i < TILES.length; i++) {
+      const spec = TILES[i];
+      const box = UIView.alloc().init();
+      round(box, 26);
+      addTap(box, TILE_TAG0 + i);
+      const icon = symbolImage(spec.symbol, th.text);
+      if (icon) box.addSubview_(icon);
+      const lab = makeLabel(spec.title, 11, th.text, 0.4);
+      lab.setTextAlignment_(1);
+      box.addSubview_(lab);
+      overlay.addSubview_(box);
+      tileViews.push({ box, icon, label: lab, spec });
+    }
+
+    brightTrack = UIView.alloc().init();
+    brightTrack.setBackgroundColor_(th.track);
+    addPan(brightTrack, SLIDER_TAG);
+    overlay.addSubview_(brightTrack);
+
+    brightFill = UIView.alloc().init();
+    brightFill.setBackgroundColor_(accentColor(1));
+    brightFill.setUserInteractionEnabled_(false);
+    brightTrack.addSubview_(brightFill);
+
+    mediaLabel = makeLabel("", 13, th.muted, 0.2);
+    overlay.addSubview_(mediaLabel);
+
+    addPan(overlay, DISMISS_TAG);
+    layoutOverlay();
+    log("LineageQS overlay window ready");
+    return true;
+  } catch (e) {
+    log("LineageQS overlay window err: " + e);
+    overlayWin = null;
+    overlay = null;
+    return false;
+  }
 }
 
-function attachIfNeeded() {
-  if (!active) return;
-  if (!ccVisible()) {
-    if (attached) clearOverlay();
+function showOverlay() {
+  if (!ensureOverlayWindow()) {
+    setStockHidden(false);
+    return false;
+  }
+  try {
+    layoutOverlay();
+    overlayWin.setHidden_(0);
+    overlayWin.setAlpha_(1);
+    overlayShown = true;
+    paintTiles();
+    setStockHidden(true);
+    return true;
+  } catch (e) {
+    log("LineageQS showOverlay: " + e);
+    hideOverlayWindow();
+    return false;
+  }
+}
+
+function syncOverlay() {
+  if (!active) {
+    hideOverlayWindow();
     return;
   }
-  const host = hostWindow();
-  if (!host) return;
-  hideStock(host.rootViewController() ? host.rootViewController().view() : host, 0);
-  if (!attached || !overlay || overlayHost !== host) buildOverlay(host);
-  else {
-    try { overlay.superview().bringSubviewToFront_(overlay); } catch (e) {}
-    const rgb = accentRGB().join(",");
-    if (rgb !== lastAccent || isDark() !== lastDark) {
-      lastAccent = rgb;
-      lastDark = isDark();
-      layoutOverlay();
+  if (ccPresented() || holdingCC()) {
+    if (!overlayShown) showOverlay();
+    else {
+      try { overlayWin.setHidden_(0); } catch (e) {}
+      const rgb = accentRGB().join(",");
+      if (rgb !== lastAccent || isDark() !== lastDark) {
+        lastAccent = rgb;
+        lastDark = isDark();
+        layoutOverlay();
+      }
+      paintTiles();
+      if (!stockHidden) setStockHidden(true);
     }
-    paintTiles();
+  } else if (overlayShown) {
+    hideOverlayWindow();
   }
 }
 
@@ -872,8 +937,7 @@ function onTileTap(i) {
   const spec = TILES[i];
   if (!spec) return;
   if (spec.id === "cell") holdCC(2400);
-  const on = tileOn(spec.id);
-  tileSet(spec.id, !on);
+  tileSet(spec.id, !tileOn(spec.id));
   after(0.05, paintTiles);
   after(0.35, paintTiles);
   after(0.9, paintTiles);
@@ -893,6 +957,14 @@ function onBrightPan(sender) {
   } catch (e) {}
 }
 
+function onDismissPan(sender) {
+  try {
+    const t = sender.translationInView_(overlay);
+    const state = Number(sender.state());
+    if ((state === 3 || state === 4) && t && t[1] < -70) dismissCC();
+  } catch (e) {}
+}
+
 function setupGestures() {
   if (gesturesReady) return;
   gesturesReady = true;
@@ -901,12 +973,15 @@ function setupGestures() {
     try {
       const tag = Number(self.tag());
       if (tag >= TILE_TAG0 && tag < TILE_TAG0 + TILES.length) {
-        if (sender && sender.isKindOfClass_ && sender.isKindOfClass_(cls("UIPanGestureRecognizer"))) return;
         onTileTap(tag - TILE_TAG0);
         return;
       }
       if (tag === SLIDER_TAG) {
         onBrightPan(sender);
+        return;
+      }
+      if (tag === DISMISS_TAG || tag === OVERLAY_TAG) {
+        onDismissPan(sender);
         return;
       }
     } catch (e) {
@@ -921,7 +996,7 @@ function setupGestures() {
       if (tag >= TILE_TAG0 && tag < TILE_TAG0 + TILES.length) {
         let state = 1;
         try { state = Number(sender.state()); } catch (e) {}
-        if (state === 1 || state === undefined) onTileHold(tag - TILE_TAG0);
+        if (state === 1) onTileHold(tag - TILE_TAG0);
         return;
       }
     } catch (e) {}
@@ -930,63 +1005,43 @@ function setupGestures() {
 }
 
 function setupDismissGuard() {
-  const skip = (self, orig, ...args) => {
+  const skip = (self, orig) => {
     if (holdingCC()) {
       log("LineageQS blocked CC dismiss (mobile data)");
+      after(2.3, syncOverlay);
       return;
     }
     orig();
+    after(0.05, syncOverlay);
   };
-  for (const sel of [
-    "dismissAnimated:",
-    "dismissAnimated:completion:",
-    "dismissAnimated:withCompletion:",
-    "dismissAnimated:withCompletionBlock:",
-    "_dismissWithCompletionBlock:"
-  ]) {
+  for (const sel of ["dismissAnimated:", "dismissAnimated:completion:", "dismissAnimated:withCompletion:"]) {
     try { hook("SBControlCenterController", sel, skip); } catch (e) {}
   }
-
-  hook("UIViewController", "presentViewController:animated:completion:", (self, orig, vc, anim, comp) => {
-    if (holdingCC()) {
-      let name = "";
-      try { name = String(vc); } catch (e) {}
-      if (/Alert|ActionSheet|Cellular|MobileData|Confirmation|SIM|Subscription/.test(name)) {
-        log("LineageQS swallowed " + name);
-        return;
-      }
-    }
-    orig();
-  });
 }
 
 function setupCCHooks() {
-  const onPresent = (self, orig, ...args) => {
+  if (hooksReady) return;
+  hooksReady = true;
+  const onPresent = (self, orig) => {
     orig();
-    after(0.02, attachIfNeeded);
-    after(0.12, attachIfNeeded);
+    after(0.03, syncOverlay);
+    after(0.16, syncOverlay);
   };
-  for (const sel of [
-    "presentAnimated:",
-    "presentAnimated:completion:",
-    "presentAnimated:withCompletion:",
-    "presentAnimated:fromSource:",
-    "_willPresent",
-    "presentAnimated:withCompletionBlock:"
-  ]) {
+  for (const sel of ["presentAnimated:", "presentAnimated:completion:", "_didPresent", "_willPresent"]) {
     try { hook("SBControlCenterController", sel, onPresent); } catch (e) {}
   }
-
-  hook("SBControlCenterWindow", "setHidden:", (self, orig, hidden) => {
-    orig();
-    if (!hidden) after(0.02, attachIfNeeded);
-    else if (!holdingCC()) clearOverlay();
-  });
-
-  hook("SBControlCenterWindow", "setAlpha:", (self, orig, a) => {
-    orig();
-    if (Number(a) > 0.2) after(0.02, attachIfNeeded);
-  });
+  try {
+    hook("CCUIMainViewController", "viewDidAppear:", (self, orig, animated) => {
+      orig();
+      after(0.02, syncOverlay);
+    });
+  } catch (e) {}
+  try {
+    hook("CCUIModularControlCenterOverlayViewController", "_didPresent", (self, orig) => {
+      orig();
+      after(0.02, syncOverlay);
+    });
+  } catch (e) {}
 }
 
 function start() {
@@ -994,16 +1049,16 @@ function start() {
   setupDismissGuard();
   setupCCHooks();
   if (stopPoll) stopPoll();
-  stopPoll = every(0.22, () => {
+  stopPoll = every(0.25, () => {
     if (!active) return;
-    attachIfNeeded();
+    syncOverlay();
   });
-  log("LineageQS 1.0 ready, accent=" + pref("accentColor"));
+  log("LineageQS 1.1 ready, accent=" + pref("accentColor"));
 }
 
 onPrefs(() => {
   lastAccent = "";
-  if (attached) {
+  if (overlayShown) {
     layoutOverlay();
     paintTiles();
   }
@@ -1011,8 +1066,8 @@ onPrefs(() => {
 
 onSwitch((on) => {
   active = !!on;
-  if (!active) clearOverlay();
-  else attachIfNeeded();
+  if (!active) hideOverlayWindow();
+  else syncOverlay();
 });
 
 try {

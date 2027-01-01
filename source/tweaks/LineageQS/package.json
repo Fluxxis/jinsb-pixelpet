@@ -1,10 +1,10 @@
 {
   "id": "com.fluxxis.lineageqs",
   "name": "LineageQS",
-  "version": "1.0",
+  "version": "1.1",
   "author": "Lumid / Fluxxis",
   "section": "Control Center",
-  "description": "Android-style Control Center for iOS 27. Pick an accent colour in jinsb. Mobile Data toggles the SIM/eSIM already chosen for internet and does not close the panel.",
+  "description": "Android-style Control Center for iOS 27. Own overlay window so the panel actually appears. Accent colours in jinsb. Mobile Data uses the selected SIM/eSIM without closing CC.",
   "prefs": [
     {
       "key": "accentColor",
