@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "defaultCharacterId": "animal_cat",
+  "categories": [
+    {
+      "id": "boys",
+      "title": "Парни"
+    },
+    {
+      "id": "animals",
+      "title": "Животные"
+    },
+    {
+      "id": "girls",
+      "title": "Девушки"
+    }
+  ],
+  "characters": [
+    {
+      "id": "boy_black",
+      "name": "Кай (чёрный)",
+      "category": "boys",
+      "image": "characters/boy_black/base.png",
+      "width": 207,
+      "height": 414,
+      "aspectRatio": 0.5
+    },
+    {
+      "id": "boy_white_glasses",
+      "name": "Рэй (очки)",
+      "category": "boys",
+      "image": "characters/boy_white_glasses/base.png",
+      "width": 203,
+      "height": 403,
+      "aspectRatio": 0.5037
+    },
+    {
+      "id": "boy_cat",
+      "name": "Мики (нэко)",
+      "category": "boys",
+      "image": "characters/boy_cat/base.png",
+      "width": 247,
+      "height": 403,
+      "aspectRatio": 0.6129
+    },
+    {
+      "id": "boy_headphones",
+      "name": "Сэн (наушники)",
+      "category": "boys",
+      "image": "characters/boy_headphones/base.png",
+      "width": 251,
+      "height": 413,
+      "aspectRatio": 0.6077
+    },
+    {
+      "id": "boy_blond_heart",
+      "name": "Юки (сердечко)",
+      "category": "boys",
+      "image": "characters/boy_blond_heart/base.png",
+      "width": 210,
+      "height": 409,
+      "aspectRatio": 0.5134
+    },
+    {
+      "id": "boy_demon",
+      "name": "Аки (демон)",
+      "category": "boys",
+      "image": "characters/boy_demon/base.png",
+      "width": 225,
+      "height": 403,
+      "aspectRatio": 0.5583
+    },
+    {
+      "id": "animal_cat",
+      "name": "Котёнок",
+      "category": "animals",
+      "image": "characters/animal_cat/base.png",
+      "width": 205,
+      "height": 242,
+      "aspectRatio": 0.8471
+    },
+    {
+      "id": "animal_dog",
+      "name": "Щенок",
+      "category": "animals",
+      "image": "characters/animal_dog/base.png",
+      "width": 216,
+      "height": 257,
+      "aspectRatio": 0.8405
+    },
+    {
+      "id": "animal_bunny",
+      "name": "Кролик",
+      "category": "animals",
+      "image": "characters/animal_bunny/base.png",
+      "width": 171,
+      "height": 273,
+      "aspectRatio": 0.6264
+    },
+    {
+      "id": "animal_penguin",
+      "name": "Пингвин",
+      "category": "animals",
+      "image": "characters/animal_penguin/base.png",
+      "width": 206,
+      "height": 233,
+      "aspectRatio": 0.8841
+    },
+    {
+      "id": "animal_fox",
+      "name": "Лисёнок",
+      "category": "animals",
+      "image": "characters/animal_fox/base.png",
+      "width": 217,
+      "height": 248,
+      "aspectRatio": 0.875
+    },
+    {
+      "id": "animal_panda",
+      "name": "Панда",
+      "category": "animals",
+      "image": "characters/animal_panda/base.png",
+      "width": 232,
+      "height": 240,
+      "aspectRatio": 0.9667
+    },
+    {
+      "id": "girl_black_bow",
+      "name": "Мия (бант)",
+      "category": "girls",
+      "image": "characters/girl_black_bow/base.png",
+      "width": 230,
+      "height": 426,
+      "aspectRatio": 0.5399
+    },
+    {
+      "id": "girl_white_cat",
+      "name": "Юна (белая нэко)",
+      "category": "girls",
+      "image": "characters/girl_white_cat/base.png",
+      "width": 232,
+      "height": 427,
+      "aspectRatio": 0.5433
+    },
+    {
+      "id": "girl_brown_wolf",
+      "name": "Айри (волчица)",
+      "category": "girls",
+      "image": "characters/girl_brown_wolf/base.png",
+      "width": 227,
+      "height": 421,
+      "aspectRatio": 0.5392
+    },
+    {
+      "id": "girl_headphones",
+      "name": "Хина (наушники)",
+      "category": "girls",
+      "image": "characters/girl_headphones/base.png",
+      "width": 230,
+      "height": 417,
+      "aspectRatio": 0.5516
+    },
+    {
+      "id": "girl_pink_cat",
+      "name": "Момо (розовая нэко)",
+      "category": "girls",
+      "image": "characters/girl_pink_cat/base.png",
+      "width": 242,
+      "height": 428,
+      "aspectRatio": 0.5654
+    },
+    {
+      "id": "girl_goth_cross",
+      "name": "Рин (гот)",
+      "category": "girls",
+      "image": "characters/girl_goth_cross/base.png",
+      "width": 239,
+      "height": 415,
+      "aspectRatio": 0.5759
+    },
+    {
+      "id": "girl_white_sweater",
+      "name": "Сора (свитер)",
+      "category": "girls",
+      "image": "characters/girl_white_sweater/base.png",
+      "width": 233,
+      "height": 412,
+      "aspectRatio": 0.5655
+    },
+    {
+      "id": "girl_blonde_headphones",
+      "name": "Эми (наушники)",
+      "category": "girls",
+      "image": "characters/girl_blonde_headphones/base.png",
+      "width": 239,
+      "height": 418,
+      "aspectRatio": 0.5718
+    },
+    {
+      "id": "girl_black_bunny",
+      "name": "Куро (кролик)",
+      "category": "girls",
+      "image": "characters/girl_black_bunny/base.png",
+      "width": 257,
+      "height": 433,
+      "aspectRatio": 0.5935
+    },
+    {
+      "id": "girl_silver_bow",
+      "name": "Луна (серебро)",
+      "category": "girls",
+      "image": "characters/girl_silver_bow/base.png",
+      "width": 243,
+      "height": 404,
+      "aspectRatio": 0.6015
+    },
+    {
+      "id": "girl_brown_jeans",
+      "name": "Кира (джинсы)",
+      "category": "girls",
+      "image": "characters/girl_brown_jeans/base.png",
+      "width": 252,
+      "height": 415,
+      "aspectRatio": 0.6072
+    },
+    {
+      "id": "girl_white_bunny_pink",
+      "name": "Хана (розовый свитер)",
+      "category": "girls",
+      "image": "characters/girl_white_bunny_pink/base.png",
+      "width": 236,
+      "height": 430,
+      "aspectRatio": 0.5488
+    }
+  ]
+}

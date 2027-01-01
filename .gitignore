@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+Tools/preview_grid.png
+.DS_Store

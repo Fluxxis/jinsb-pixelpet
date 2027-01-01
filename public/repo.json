@@ -1,0 +1,18 @@
+{
+ "name": "PixelPet by Fluxxis",
+ "description": "Floating pixel-art pet overlay for iOS 27 with 24 characters (boys, animals, girls) and reactions to charging, battery, music, night and silent mode.",
+ "icon": "icon.png",
+ "packages": [
+  {
+   "id": "com.fluxxis.pixelpet",
+   "name": "PixelPet",
+   "version": "1.0",
+   "author": "Fluxxis",
+   "description": "Floating pixel-art companion (24 characters: boys, animals, girls). Reacts to charging, low battery, music, night time and silent mode.",
+   "section": "Home Screen",
+   "file": "packages/com.fluxxis.pixelpet-1.0.json",
+   "sha256": "2af1fd59a1cf4f24695a6f1353b865c9ef9365053e1e0501cb8f85b620fb9dbb",
+   "icon": "icons/com.fluxxis.pixelpet.png"
+  }
+ ]
+}

@@ -1,0 +1,94 @@
+{
+  "id": "com.fluxxis.pixelpet",
+  "name": "PixelPet",
+  "version": "1.0",
+  "author": "Fluxxis",
+  "section": "Home Screen",
+  "description": "Floating pixel-art companion (24 characters: boys, animals, girls). Reacts to charging, low battery, music, night time and silent mode.",
+  "prefs": [
+    {
+      "key": "character",
+      "title": "Character",
+      "kind": "choice",
+      "default": "animal_cat",
+      "options": [
+        "animal_cat",
+        "animal_dog",
+        "animal_bunny",
+        "animal_penguin",
+        "animal_fox",
+        "animal_panda",
+        "boy_black",
+        "boy_white_glasses",
+        "boy_cat",
+        "boy_headphones",
+        "boy_blond_heart",
+        "boy_demon",
+        "girl_black_bow",
+        "girl_white_cat",
+        "girl_brown_wolf",
+        "girl_headphones",
+        "girl_pink_cat",
+        "girl_goth_cross",
+        "girl_white_sweater",
+        "girl_blonde_headphones",
+        "girl_black_bunny",
+        "girl_silver_bow",
+        "girl_brown_jeans",
+        "girl_white_bunny_pink"
+      ]
+    },
+    {
+      "key": "size",
+      "title": "Size (pt)",
+      "kind": "slider",
+      "default": 76,
+      "min": 44,
+      "max": 140,
+      "step": 4
+    },
+    {
+      "key": "opacity",
+      "title": "Opacity (%)",
+      "kind": "slider",
+      "default": 100,
+      "min": 30,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "posX",
+      "title": "Position X (%)",
+      "kind": "slider",
+      "default": 86,
+      "min": 8,
+      "max": 92,
+      "step": 2
+    },
+    {
+      "key": "posY",
+      "title": "Position Y (%)",
+      "kind": "slider",
+      "default": 20,
+      "min": 10,
+      "max": 86,
+      "step": 2
+    },
+    {
+      "key": "silentPout",
+      "title": "Pout in Silent Mode (...)",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "wander",
+      "title": "Idle hop / wander",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "kind": "note",
+      "title": "Sprites are fetched from github.com/Fluxxis/jinsb-pixelpet on first switch and cached in memory."
+    }
+  ]
+}
