@@ -1,0 +1,32 @@
+{
+  "id": "com.fluxxis.noliquidglass",
+  "name": "NoLiquidGlass",
+  "version": "1.0",
+  "author": "Fluxxis",
+  "section": "SpringBoard",
+  "description": "Removes Liquid Glass from the dock, folders, widgets and other SpringBoard surfaces, and takes the glass shine off app icons.",
+  "prefs": [
+    {
+      "key": "icons",
+      "title": "Remove glass shine from icons",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "dock",
+      "title": "Remove dock glass",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "surfaces",
+      "title": "Remove glass from folders, widgets and other surfaces",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "kind": "note",
+      "title": "Works in SpringBoard: Home Screen, folders, dock, App Library, lock screen and Control Center. Turn the tweak off and respring to bring Liquid Glass back."
+    }
+  ]
+}
