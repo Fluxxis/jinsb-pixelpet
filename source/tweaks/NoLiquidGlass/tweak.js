@@ -7,6 +7,7 @@
 // 1.8 keeps older notifications matte and reapplies after the wake glass pass.
 // 1.9 blocks glass again whenever a notification platter is reconfigured.
 // 2.0 clears iOS 27 _glassEffect on search, folders, Control Center and keyboard.
+// 2.1 restores classic blur on lock-screen flashlight and camera buttons.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -51,6 +52,7 @@ function installKeyboard18(install) {
  // Assign it before layout, including for zero-sized animation views.
  const ultraThin = 6, thin = 7, thick = 9, ccDark = 16;
  const glass = cls("_UIViewGlass");
+ const glassGroup = cls("_UIViewGlassGroup");
  const glassViewType = cls("UIVisualEffectView");
  const effectClasses = ["UIGlassEffect", "UIGlassContainerEffect"].map(n => cls(n)).filter(Boolean);
  const empty = cls("UIColor").clearColor();
@@ -577,6 +579,7 @@ function installKeyboard18(install) {
  on("notifications") ? false : orig());
  install("CSCoverSheetViewController","viewDidAppear:",(controller,orig) => {
  orig();
+ refreshQuickActions();
  if (!on("notifications")) return;
  refreshNotifications();
  scheduleNotificationRefresh();
@@ -599,7 +602,9 @@ function installKeyboard18(install) {
  function viewHasGlass(view) {
  if (!view) return false;
  try { if (isEffect(view.call("_glassEffect"))) return true; } catch (e) {}
+ try { if (view.call("_glassContainerEffect")) return true; } catch (e) {}
  try { if (glass && is(view.call("_background"), glass)) return true; } catch (e) {}
+ try { if (glassGroup && is(view.call("_background"), glassGroup)) return true; } catch (e) {}
  try { if (is(view, glassViewType) && isEffect(view.effect())) return true; } catch (e) {}
  return false;
  }
@@ -632,6 +637,10 @@ function installKeyboard18(install) {
  if (view.respondsToSelector_("_setGlassEffect:") && view.call("_glassEffect"))
  view.call("_setGlassEffect:", null);
  } catch (e) {}
+ try {
+ if (view.respondsToSelector_("_setGlassContainerEffect:") && view.call("_glassContainerEffect"))
+ view.call("_setGlassContainerEffect:", null);
+ } catch (e) {}
  } finally { updating = false; }
  if (channel === "effect" || is(view, glassViewType)) assign(view, key, false, "effect");
  else assign(view, key, channel === "clear");
@@ -644,9 +653,10 @@ function installKeyboard18(install) {
  stripGlass(view, key, channel);
  });
  install(name, "_setBackground:", (view, orig, material) => {
- if (updating || !material || !on(key) || !is(material, glass)) return orig();
+ if (updating || !material || !on(key)) return orig();
+ if (!is(material, glass) && !(glassGroup && is(material, glassGroup))) return orig();
  if (key === "system" && skipSystemGlass(view)) return orig();
- orig(blur(style(key)));
+ orig(channel === "clear" ? null : blur(style(key)));
  });
  }
  hookGlassHost("SBFolderIconImageView", "folders");
@@ -656,6 +666,48 @@ function installKeyboard18(install) {
  hookGlassHost("UIKBBackdropView", "keyboard", "effect");
  hookGlassHost("UIKBVisualEffectView", "keyboard", "effect");
  hookGlassHost("UIVisualEffectView", "system", "effect");
+ hookGlassHost("CSQuickActionsButton", "system");
+ hookGlassHost("CSCoverSheetButton", "system");
+ hookGlassHost("UICoverSheetButton", "system");
+ hookGlassHost("NCGlassGroupView", "notifications", "clear");
+ install("CSQuickActionsButton", "didMoveToWindow", (button, orig) => {
+ orig();
+ if (button.window()) classicQuickAction(button);
+ });
+ install("NCGlassGroupView", "_setGlassContainerEffect:", (view, orig, effect) => {
+ orig();
+ if (!effect || updating || !on("notifications")) return;
+ classicNoteGroup(view);
+ });
+ function classicQuickAction(button) {
+ if (!button || !on("system") || updating) return;
+ stripGlass(button, "system");
+ let bg = null;
+ try { bg = button.call("_backgroundEffectView"); } catch (e) {}
+ if (!bg) {
+ try { bg = (button.subviews() || []).find(v => is(v, glassViewType)); } catch (e) {}
+ }
+ if (!bg) return;
+ stripGlass(bg, "system", "effect");
+ try { if (bg.isHidden()) bg.setHidden_(false); } catch (e) {}
+ try { if (Number(bg.alpha()) === 0) bg.setAlpha_(1); } catch (e) {}
+ if (is(bg, glassViewType)) assign(bg, "system", false, "effect");
+ else assign(bg, "system");
+ }
+ function classicNoteGroup(view) {
+ if (!view || !on("notifications") || updating) return;
+ stripGlass(view, "notifications", "clear");
+ }
+ function refreshQuickActions() {
+ if (on("system")) {
+ each("CSQuickActionsButton", classicQuickAction);
+ each("CSQuickActionsView", view => {
+ try { classicQuickAction(view.flashlightButton()); } catch (e) {}
+ try { classicQuickAction(view.cameraButton()); } catch (e) {}
+ });
+ }
+ if (on("notifications")) each("NCGlassGroupView", classicNoteGroup);
+ }
  function refreshGlassHosts() {
  if (on("folders")) each("SBFolderIconImageView", view => stripGlass(view, "folders"));
  if (on("spotlight")) {
@@ -670,6 +722,7 @@ function installKeyboard18(install) {
  if (on("system")) each("UIVisualEffectView", view => {
  if (!skipSystemGlass(view)) stripGlass(view, "system", "effect");
  });
+ refreshQuickActions();
  }
 
  // Preserve UIKit's own transforms, clipping and animation timing. Type
