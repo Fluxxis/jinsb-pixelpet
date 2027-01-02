@@ -1,47 +1,59 @@
-// NotifyDump 1.1 for 34306/jinsb (iOS 27)
-// Read-only dump of notification glass classes and live lock-screen / banner views.
-// No hooks, no layout walks from JS, no visual changes.
+// GlassDump 1.2 for 34306/jinsb (iOS 27)
+// Read-only dump of Liquid Glass on the current SpringBoard screen.
+// No hooks, no visual changes. Walks only known glass hosts, not the whole tree.
 
-const VERSION = "1.1";
+const VERSION = "1.2";
 const CLASS_NAMES = [
   "UIGlassEffect",
   "UIGlassContainerEffect",
   "_UIViewGlass",
   "UIVisualEffectView",
-  "UIBlurEffect",
   "UIView",
-  "PLPlatterView",
+  "NCGlassGroupView",
   "NCPlatterView",
-  "PLTitledPlatterView",
-  "PLExpandedPlatterView",
+  "PLPlatterView",
+  "PLPlatterCustomContentView",
   "NCNotificationShortLookView",
-  "NCNotificationLongLookView",
-  "NCNotificationViewControllerView",
-  "NCNotificationContentView",
-  "NCNotificationListCell",
-  "NCNotificationListView",
-  "NCNotificationStructuredListViewController",
-  "NCNotificationCombinedListViewController",
-  "CSCoverSheetViewController",
   "CSCoverSheetView",
-  "CSCombinedListViewController",
-  "SBCoverSheetWindow",
-  "SBNotificationBannerDestination",
+  "CSCoverSheetViewController",
+  "CSCoverSheetSDFView",
+  "SBDockView",
+  "SBFolderBackgroundView",
+  "SBHLibraryPodBackgroundView",
+  "SBHSearchPillView",
+  "SBIconListPageControl",
+  "CCUIContentModuleContainerView",
+  "CCUIContentModuleContentContainerView",
+  "CCUIMainViewController",
   "MTMaterialView",
-  "MTPlatterView"
+  "SBSwitcherWindow",
+  "SBHomeScreenWindow"
 ];
-const VIEW_ROOTS = [
-  "NCNotificationShortLookView",
-  "NCNotificationLongLookView",
+const SCAN_CLASSES = [
+  "UIVisualEffectView",
+  "MTMaterialView",
+  "NCGlassGroupView",
   "NCPlatterView",
   "PLPlatterView",
-  "NCNotificationListCell"
+  "PLPlatterCustomContentView",
+  "NCNotificationShortLookView",
+  "CSCoverSheetView",
+  "CSCoverSheetSDFView",
+  "SBDockView",
+  "SBFloatingDockPlatterView",
+  "SBFolderBackgroundView",
+  "SBFolderIconImageView",
+  "SBHLibraryPodBackgroundView",
+  "SBHLibraryCategoryPodBackgroundView",
+  "SBHSearchPillView",
+  "SBHSearchTextField",
+  "CCUIContentModuleContainerView",
+  "CCUIContentModuleContentContainerView",
+  "CCUIModularControlCenterOverlayViewController",
+  "_UILiquidLensView",
+  "_UIGlassView"
 ];
 const KNOWN_SELS = [
-  "_shouldConfigureGlass",
-  "_configureGlassIfNecessary",
-  "_shouldAllowGlassCoverSheet",
-  "_wantsAutomaticGlass",
   "_glassEffect",
   "_setGlassEffect:",
   "_glassContainerEffect",
@@ -49,56 +61,37 @@ const KNOWN_SELS = [
   "_background",
   "_setBackground:",
   "nc_configureGlassWithGlassConfiguration:",
-  "backgroundView",
-  "backgroundMaterialView",
-  "materialRecipe"
+  "_shouldConfigureGlass",
+  "_configureGlassIfNecessary"
 ];
 const VIEW_SELS = [
   "_glassEffect",
   "_glassContainerEffect",
   "_background",
-  "backgroundView",
-  "backgroundMaterialView",
   "effect",
-  "_shouldConfigureGlass",
-  "_wantsAutomaticGlass",
-  "materialRecipe",
-  "isBackgroundBlurred"
+  "backgroundView",
+  "backgroundMaterialView"
 ];
-const METHOD_FILTER = /glass|Glass|material|Material|blur|Blur|platter|Platter|background|Background|recipe|Recipe|visual|Visual/;
-const MAX_DUMPS = 30;
-const MAX_ROOTS = 8;
-const MAX_SUBVIEWS = 12;
+const MAX_DUMPS = 80;
+const MAX_PER_CLASS = 10;
 
 let active = true;
 let started = false;
 let stopWatch = null;
 let dumpedViews = new Set();
-let lastCount = {};
-let emptyLogged = false;
+let lastContext = "";
+let lastCounts = "";
 
-function say(...a) { log("[NotifyDump]", ...a); }
+function say(...a) { log("[GlassDump]", ...a); }
 function attempt(what, fn, otherwise) {
-  try { return fn(); } catch (e) { say(what, String(e)); return otherwise; }
+  try { return fn(); } catch (e) { return otherwise; }
 }
 function cname(o) {
   if (!o) return "nil";
   try { return String(o.call("class")); } catch (e) { return "?"; }
 }
-function asList(obj) {
-  if (!obj) return [];
-  if (Array.isArray(obj)) return obj;
-  try {
-    if (typeof obj.count === "function") {
-      const n = Number(obj.count()), out = [];
-      for (let i = 0; i < n; i++) out.push(obj.objectAtIndex_(i));
-      return out;
-    }
-  } catch (e) {}
-  return [];
-}
 function has(o, sel) {
-  return attempt("has " + sel, () => !!(o && o.respondsToSelector_(sel)), false);
+  return attempt("has", () => !!(o && o.respondsToSelector_(sel)), false);
 }
 function short(v) {
   if (v == null) return "nil";
@@ -108,7 +101,7 @@ function short(v) {
     try { if (has(v, "style")) return n + "(style=" + v.style() + ")"; } catch (e) {}
     return n;
   }
-  try { return String(v).slice(0, 120); } catch (e) { return "?"; }
+  try { return String(v).slice(0, 80); } catch (e) { return "?"; }
 }
 function frameOf(view) {
   return attempt("frame", () => {
@@ -125,25 +118,52 @@ function chain(view) {
   }
   return out.join(" < ");
 }
-function dumpMethods(name) {
-  const c = cls(name);
-  if (!c) { say("class", name, "missing"); return; }
-  say("class", name, "yes");
-  const hits = [];
-  for (const sel of KNOWN_SELS) {
-    try { if (c.instancesRespondToSelector_(sel)) hits.push(sel); } catch (e) {}
-  }
-  if (hits.length) say("sels", name, hits.join(" "));
+function isGlassish(view) {
+  if (!view) return false;
+  try { if (view.call("_glassEffect")) return true; } catch (e) {}
+  try { if (view.call("_glassContainerEffect")) return true; } catch (e) {}
   try {
-    const desc = String(c._shortMethodDescription());
-    const lines = desc.split("\n").map(s => s.trim()).filter(s => METHOD_FILTER.test(s)).slice(0, 40);
-    if (lines.length) say("methods", name, lines.join(" | "));
-  } catch (e) {
-    say("methods", name, "unavailable");
+    const bg = view.call("_background");
+    const n = cname(bg);
+    if (n === "_UIViewGlass" || n === "UIGlassEffect" || n === "UIGlassContainerEffect") return true;
+  } catch (e) {}
+  try {
+    const effect = view.effect();
+    const n = cname(effect);
+    if (n === "UIGlassEffect" || n === "UIGlassContainerEffect") return true;
+  } catch (e) {}
+  const name = cname(view);
+  return /Glass|Platter|Material|VisualEffect|SDFView|LensView/.test(name);
+}
+function dumpClasses() {
+  try { say("device", device.model, device.system, device.width + "x" + device.height); }
+  catch (e) { say("device unavailable"); }
+  for (const name of CLASS_NAMES) {
+    const c = cls(name);
+    if (!c) { say("class", name, "missing"); continue; }
+    const hits = [];
+    for (const sel of KNOWN_SELS) {
+      try { if (c.instancesRespondToSelector_(sel)) hits.push(sel); } catch (e) {}
+    }
+    say("class", name, "yes", hits.join(" "));
   }
 }
-function dumpView(view, depth, tag) {
-  if (!view || depth > 2) return;
+function windowContext() {
+  const names = [];
+  try {
+    const wins = cls("UIWindow").allWindowsIncludingInternalWindows_onlyVisibleWindows_(true, true);
+    const n = wins && typeof wins.count === "function" ? Number(wins.count()) : 0;
+    for (let i = 0; i < n && i < 16; i++) names.push(cname(wins.objectAtIndex_(i)));
+  } catch (e) {
+    try {
+      const wins = cls("UIApplication").sharedApplication().windows();
+      const list = Array.isArray(wins) ? wins : [];
+      for (const w of list) names.push(cname(w));
+    } catch (e2) {}
+  }
+  return names.join(",") || "unknown";
+}
+function dumpView(view, tag) {
   const bits = [tag, cname(view), "frame=" + frameOf(view)];
   try { bits.push("hidden=" + !!view.isHidden()); } catch (e) {}
   try { bits.push("alpha=" + Number(view.alpha()).toFixed(2)); } catch (e) {}
@@ -152,52 +172,45 @@ function dumpView(view, depth, tag) {
     bits.push(sel + "=" + short(attempt(sel, () => view.call(sel), null)));
   }
   say(bits.join(" "));
-  if (depth === 0) say("chain", chain(view));
-  const subs = asList(attempt("subviews", () => view.subviews(), []));
-  const limit = Math.min(subs.length, MAX_SUBVIEWS);
-  for (let i = 0; i < limit; i++) dumpView(subs[i], depth + 1, tag + "." + i);
-  if (subs.length > limit) say(tag, "subviews", subs.length, "truncated");
-}
-function dumpClasses() {
-  try { say("device", device.model, device.system, device.width + "x" + device.height); }
-  catch (e) { say("device unavailable"); }
-  for (const name of CLASS_NAMES) dumpMethods(name);
+  say("chain", chain(view));
 }
 function viewKey(view) {
   try { return String(view); } catch (e) { return cname(view) + " " + frameOf(view); }
 }
 function scanViews() {
   if (!active || !pref("watch")) return;
+  const context = windowContext();
+  if (context !== lastContext) {
+    lastContext = context;
+    say("screen", context);
+  }
+  const counts = [];
   let foundNew = 0;
-  for (const name of VIEW_ROOTS) {
+  for (const name of SCAN_CLASSES) {
     if (!cls(name)) continue;
     const list = attempt("views " + name, () => views(name), []) || [];
-    if (lastCount[name] !== list.length) {
-      lastCount[name] = list.length;
-      say("count", name, list.length);
-    }
+    let glassCount = 0;
     for (const view of list) {
-      if (foundNew >= MAX_ROOTS) break;
+      if (!isGlassish(view)) continue;
+      glassCount++;
+      if (foundNew >= MAX_PER_CLASS) continue;
       const key = viewKey(view);
       if (dumpedViews.has(key)) continue;
       if (dumpedViews.size >= MAX_DUMPS) {
-        say("dump limit reached");
-        stopWatching();
+        say("dump limit reached; open the next screen and turn Dump Again on");
         return;
       }
       dumpedViews.add(key);
       foundNew++;
-      say("---- view", name, dumpedViews.size, "----");
-      dumpView(view, 0, name);
+      say("----", name, dumpedViews.size, "----");
+      dumpView(view, name);
     }
+    if (glassCount) counts.push(name + "=" + glassCount);
   }
-  if (!foundNew && dumpedViews.size === 0 && !emptyLogged) {
-    emptyLogged = true;
-    say("no notification views yet; lock the phone or open Notification Center, then open Log");
-  }
-  if (dumpedViews.size > 0 && foundNew === 0) {
-    say("dump complete, watch stopped");
-    stopWatching();
+  const summary = counts.join(" ");
+  if (summary !== lastCounts) {
+    lastCounts = summary;
+    say("glass", summary || "none on this screen");
   }
 }
 function stopWatching() {
@@ -209,7 +222,7 @@ function startWatch() {
   stopWatching();
   if (!active || !pref("watch")) return;
   scanViews();
-  stopWatch = every(5, scanViews);
+  stopWatch = every(4, scanViews);
 }
 function boot() {
   if (started) return;
@@ -220,8 +233,8 @@ function boot() {
 }
 function resetDump() {
   dumpedViews = new Set();
-  lastCount = {};
-  emptyLogged = false;
+  lastContext = "";
+  lastCounts = "";
 }
 
 onSwitch(on => {
@@ -239,7 +252,7 @@ onPrefs(() => {
   if (!active) return;
   if (pref("again")) {
     resetDump();
-    dumpClasses();
+    if (pref("classes")) dumpClasses();
     scanViews();
   }
   startWatch();

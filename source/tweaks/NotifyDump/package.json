@@ -1,14 +1,14 @@
 {
   "id": "com.fluxxis.notifydump",
-  "name": "NotifyDump",
-  "version": "1.1",
+  "name": "GlassDump",
+  "version": "1.2",
   "author": "Fluxxis",
-  "section": "Lock Screen",
-  "description": "Read-only dump of lock screen and banner notifications. Writes classes, glass methods and live view trees to the jinsb Log. Does not change how notifications look.",
+  "section": "SpringBoard",
+  "description": "Read-only dump of Liquid Glass on the current SpringBoard screen: lock screen, Home Screen, folders, search, Control Center, banners and App Switcher. Writes to the jinsb Log. Does not change the look.",
   "prefs": [
     {
       "kind": "note",
-      "title": "Включи твик и нажми Inject. Потом заблокируй телефон с уведомлениями или открой шторку. Затем открой вкладку Log в jinsb и пришли лог целиком. Твик только читает, вид уведомлений не меняет."
+      "title": "Включи твик и нажми Inject. Пройди локскрин, домашний экран, папки, поиск, Пункт управления и карточки приложений. Потом открой Log в jinsb и пришли лог целиком. Строки начинаются с [GlassDump]. Твик только читает SpringBoard, внутрь обычных приложений не заходит."
     },
     {
       "kind": "switch",
@@ -19,7 +19,7 @@
     {
       "kind": "switch",
       "key": "watch",
-      "title": "Watch Live Notifications",
+      "title": "Watch Current Screen",
       "default": true
     },
     {
