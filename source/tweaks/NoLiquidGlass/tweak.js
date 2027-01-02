@@ -1,4 +1,4 @@
-// NoLiquidGlass 2.2 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 2.3 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
 // 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
@@ -9,6 +9,7 @@
 // 2.0 clears iOS 27 _glassEffect on search, folders, Control Center and keyboard.
 // 2.1 restores classic blur on lock-screen flashlight and camera buttons.
 // 2.2 keeps the lock-screen clock clear and puts a round blur on the two buttons.
+// 2.3 sizes that blur to the inner 58 pt circle, not the 94 pt hit area.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -694,44 +695,65 @@ function installKeyboard18(install) {
  orig();
  if (button.window()) classicQuickAction(button);
  });
+ function dropQuickPanel(host) {
+ try {
+ const panel = (host.subviews() || []).find(v => v.tag() === quickTag);
+ if (panel) panel.removeFromSuperview();
+ } catch (e) {}
+ }
+ function innerQuickCircle(button) {
+ let best = null;
+ let kids = [];
+ try { kids = button.subviews() || []; } catch (e) { return null; }
+ for (const kid of kids) {
+ try { if (kid.tag() === quickTag) continue; } catch (e) {}
+ let name = "";
+ try { name = String(kid.call("class")); } catch (e) {}
+ if (name.indexOf("Shadow") >= 0) continue;
+ let box = [0,0,0,0];
+ try { box = kid.bounds(); } catch (e) { continue; }
+ const side = Math.min(box[2], box[3]);
+ if (side < 36 || side > 80) continue;
+ if (viewHasGlass(kid) || name === "UIView" || is(kid, glassViewType)) best = kid;
+ }
+ return best;
+ }
  function classicQuickAction(button) {
  if (!button || !on("system") || updating) return;
+ dropQuickPanel(button);
  updating = true;
  try {
  try {
  if (button.respondsToSelector_("_setGlassEffect:")) button.call("_setGlassEffect:", null);
  } catch (e) {}
- try {
- if (button.respondsToSelector_("_setBackground:")) button.call("_setBackground:", null);
- } catch (e) {}
  } finally { updating = false; }
- let kids = [];
- try { kids = button.subviews() || []; } catch (e) {}
- for (const kid of kids) {
- try { if (kid.tag() === quickTag) continue; } catch (e) {}
+ const circle = innerQuickCircle(button);
+ if (!circle) return;
+ dropQuickPanel(circle);
  updating = true;
  try {
  try {
- if (kid.respondsToSelector_("_setGlassEffect:") && kid.call("_glassEffect"))
- kid.call("_setGlassEffect:", null);
+ if (circle.respondsToSelector_("_setGlassEffect:") && circle.call("_glassEffect"))
+ circle.call("_setGlassEffect:", null);
  } catch (e) {}
  } finally { updating = false; }
- if (is(kid, glassViewType)) {
- try { if (kid.isHidden()) kid.setHidden_(false); } catch (e) {}
- try { if (Number(kid.alpha()) === 0) kid.setAlpha_(1); } catch (e) {}
- assign(kid, "system", false, "effect");
- }
- }
- const box = button.bounds();
+ if (is(circle, glassViewType)) assign(circle, "system", false, "effect");
+ else assign(circle, "system");
+ try { circle.setClipsToBounds_(true); } catch (e) {}
+ try {
+ const box = circle.bounds();
  const radius = Math.min(box[2], box[3]) / 2;
- panelIn(button, quickTag, true, ultraThin, null, radius);
+ circle.layer().setCornerCurve_("continuous");
+ if (circle.layer().cornerRadius() !== radius) circle.layer().setCornerRadius_(radius);
+ } catch (e) {}
+ panelIn(circle, quickTag, true, ultraThin, null, Math.min(...circle.bounds().slice(2)) / 2);
  }
  function refreshQuickActions() {
  if (!on("system")) {
  each("CSQuickActionsButton", button => {
+ dropQuickPanel(button);
  try {
- const panel = (button.subviews() || []).find(v => v.tag() === quickTag);
- if (panel) panel.removeFromSuperview();
+ for (const kid of button.subviews() || []) dropQuickPanel(kid);
  } catch (e) {}
  });
  return;
