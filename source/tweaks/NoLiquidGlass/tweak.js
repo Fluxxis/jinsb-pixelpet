@@ -1,6 +1,7 @@
-// NoLiquidGlass 1.4 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 1.5 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
+// 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -388,8 +389,91 @@ function installKeyboard18(install) {
 
  // Keep the native material recipe, shadow and grouping used by PlatterKit.
  // PLPlatterView tests this before it removes its own background views.
+ // iOS 27 leaves that material hidden and puts UIGlassEffect on the content view.
+ const classicNotes = cls("NSMapTable").weakToStrongObjectsMapTable();
+ const blurEffect = cls("UIBlurEffect");
+ function rememberMaterial(material) {
+ if (!material || classicNotes.objectForKey_(material)) return;
+ try {
+ classicNotes.setObject_forKey_({
+ hidden: !!material.isHidden(),
+ alpha: Number(material.alpha())
+ }, material);
+ } catch (e) { warn("notification material", e); }
+ }
+ function showMaterial(material) {
+ if (!material) return false;
+ rememberMaterial(material);
+ try { material.setHidden_(false); } catch (e) {}
+ try { if (Number(material.alpha()) === 0) material.setAlpha_(1); } catch (e) {}
+ return true;
+ }
+ function clearContentGlass(content) {
+ if (!content || updating) return;
+ updating = true;
+ try {
+ try { if (content.call("_glassEffect")) content.call("_setGlassEffect:", null); } catch (e) {}
+ try {
+ const bg = content.call("_background");
+ if (bg && (is(bg, glass) || isEffect(bg) || is(bg, blurEffect)))
+ content.call("_setBackground:", null);
+ } catch (e) {}
+ } finally { updating = false; }
+ }
+ function classicNotificationCard(card) {
+ if (!card || !on("notifications") || updating) return;
+ if (!is(card, cls("NCPlatterView")) && !is(card, cls("PLPlatterView"))) return;
+ let shown = false;
+ try { shown = showMaterial(card.call("backgroundMaterialView")) || shown; } catch (e) {}
+ try { shown = showMaterial(card.call("backgroundView")) || shown; } catch (e) {}
+ let content = null;
+ try { content = card.customContentView(); } catch (e) {}
+ if (content) {
+ clearContentGlass(content);
+ if (!shown) assign(content, "notifications", true);
+ }
+ }
+ function restoreClassicNotes() {
+ updating = true;
+ try {
+ for (const material of classicNotes.keyEnumerator().allObjects()) {
+ const record = classicNotes.objectForKey_(material);
+ if (!record) continue;
+ try { material.setHidden_(record.hidden); } catch (e) {}
+ try { material.setAlpha_(record.alpha); } catch (e) {}
+ classicNotes.removeObjectForKey_(material);
+ }
+ } finally { updating = false; }
+ }
+ function refreshNotifications() {
+ if (!on("notifications")) {
+ restoreClassicNotes();
+ return;
+ }
+ each("NCPlatterView", classicNotificationCard);
+ }
  install("PLPlatterView","_shouldConfigureGlass",(card,orig) => {
  if (on("notifications") && is(card,cls("NCPlatterView"))) return false;
+ return orig();
+ });
+ for (const platter of ["PLPlatterView", "NCPlatterView"]) {
+ install(platter,"_configureGlassIfNecessary",(card,orig) => {
+ const result = orig();
+ if (on("notifications") && is(card,cls("NCPlatterView"))) classicNotificationCard(card);
+ return result;
+ });
+ }
+ install("NCPlatterView","didMoveToWindow",(card,orig) => {
+ orig();
+ if (card.window()) classicNotificationCard(card);
+ });
+ install("PLPlatterCustomContentView","_setGlassEffect:",(view,orig,effect) => {
+ if (!on("notifications") || updating) return orig();
+ orig(null);
+ });
+ install("PLPlatterCustomContentView","_setBackground:",(view,orig,material) => {
+ if (!on("notifications") || updating || !material) return orig();
+ if (is(material, glass) || isEffect(material)) return orig(null);
  return orig();
  });
  install("CSCoverSheetViewController","_shouldAllowGlassCoverSheet",(controller,orig) =>
@@ -948,6 +1032,7 @@ function installKeyboard18(install) {
  button.setUseTintedGlassAppearance_(true);
  }
  }
+ refreshNotifications();
  each("NCPlatterView",card => card.setNeedsLayout());
  function refreshPanel(view) {
  const key = panelKeys.get(view.tag());
