@@ -1,0 +1,32 @@
+{
+  "id": "com.fluxxis.notifydump",
+  "name": "NotifyDump",
+  "version": "1.0",
+  "author": "Fluxxis",
+  "section": "Lock Screen",
+  "description": "Read-only dump of lock screen and banner notifications. Writes classes, glass methods and live view trees to the jinsb Log. Does not change how notifications look.",
+  "prefs": [
+    {
+      "kind": "note",
+      "title": "Включи твик и нажми Inject. Потом заблокируй телефон с уведомлениями или открой шторку. Затем открой вкладку Log в jinsb и пришли лог целиком. Твик только читает, вид уведомлений не меняет."
+    },
+    {
+      "kind": "switch",
+      "key": "classes",
+      "title": "Dump Classes",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "watch",
+      "title": "Watch Live Notifications",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "again",
+      "title": "Dump Again",
+      "default": false
+    }
+  ]
+}
