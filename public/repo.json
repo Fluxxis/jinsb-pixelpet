@@ -107,12 +107,12 @@
   {
    "id": "com.fluxxis.noliquidglass",
    "name": "NoLiquidGlass",
-   "version": "1.7",
+   "version": "1.8",
    "author": "Fluxxis, after meowfox",
    "description": "Revert Liquid Glass. Port of noglass by meowfox: https://x.com/themeowfox. Original repo: https://jinsb.meowfox.net",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.noliquidglass-1.7.json",
-   "sha256": "a47b6e21b1c387d95b080f3afa560fdabc335b790a32019c177ab585d22ac0c3",
+   "file": "packages/com.fluxxis.noliquidglass-1.8.json",
+   "sha256": "52567d9781c6e9985393270a893501669c5790fff2af325ad387b7c20219b823",
    "icon": "icons/com.fluxxis.noliquidglass.png"
   },
   {
