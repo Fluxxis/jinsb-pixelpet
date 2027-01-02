@@ -1,6 +1,6 @@
 {
  "name": "qennnt",
- "description": "PixelPet, PhoshHome, NoLiquidGlass, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
+ "description": "PixelPet, PhoshHome, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
   {
@@ -103,17 +103,6 @@
    "file": "packages/com.fluxxis.lineageqs-1.5.json",
    "sha256": "b52e9285ebf83460379f302cf81b1df11da9430a8faa9899c662c89b8946fd06",
    "icon": "icons/com.fluxxis.lineageqs.png"
-  },
-  {
-   "id": "com.fluxxis.noliquidglass",
-   "name": "NoLiquidGlass",
-   "version": "1.1",
-   "author": "Fluxxis",
-   "description": "Turns Liquid Glass back into the frosted iOS 18 look: dock, folders, widgets and other surfaces get blur instead of clear glass, and icons lose the glass shine.",
-   "section": "SpringBoard",
-   "file": "packages/com.fluxxis.noliquidglass-1.1.json",
-   "sha256": "daeb76063ed79fff66fd94fe1644ad42991be809fefbcd0e85fe7399dec6c909",
-   "icon": "icons/com.fluxxis.noliquidglass.png"
   },
   {
    "id": "com.yangjiii.island",
