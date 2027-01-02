@@ -1,8 +1,8 @@
-// GlassDump 1.3 for 34306/jinsb (iOS 27)
+// GlassDump 1.4 for 34306/jinsb (iOS 27)
 // Read-only dump of Liquid Glass on the current SpringBoard screen.
 // No hooks, no visual changes. Walks only known glass hosts, not the whole tree.
 
-const VERSION = "1.3";
+const VERSION = "1.4";
 const CLASS_NAMES = [
   "UIGlassEffect",
   "UIGlassContainerEffect",
@@ -17,6 +17,10 @@ const CLASS_NAMES = [
   "CSCoverSheetView",
   "CSCoverSheetViewController",
   "CSCoverSheetSDFView",
+  "CSQuickActionsView",
+  "CSQuickActionsButton",
+  "CSCoverSheetButton",
+  "UICoverSheetButton",
   "SBDockView",
   "SBFolderBackgroundView",
   "SBHLibraryPodBackgroundView",
@@ -39,6 +43,10 @@ const SCAN_CLASSES = [
   "NCNotificationShortLookView",
   "CSCoverSheetView",
   "CSCoverSheetSDFView",
+  "CSQuickActionsView",
+  "CSQuickActionsButton",
+  "CSCoverSheetButton",
+  "UICoverSheetButton",
   "SBDockView",
   "SBFloatingDockPlatterView",
   "SBFolderBackgroundView",
@@ -71,7 +79,8 @@ const VIEW_SELS = [
   "_background",
   "effect",
   "backgroundView",
-  "backgroundMaterialView"
+  "backgroundMaterialView",
+  "_backgroundEffectView"
 ];
 const MAX_DUMPS = 40;
 const MAX_PER_CLASS = 8;
@@ -131,7 +140,17 @@ function isGlassish(view) {
   try { if (glassName(view.call("_glassContainerEffect"))) return true; } catch (e) {}
   try { if (glassName(view.call("_background"))) return true; } catch (e) {}
   try { if (glassName(view.effect())) return true; } catch (e) {}
-  return GLASS_CLASSES.test(cname(view));
+  try {
+    const bg = view.call("_backgroundEffectView");
+    if (bg) {
+      try { if (glassName(bg.call("_glassEffect"))) return true; } catch (e) {}
+      try { if (glassName(bg.call("_background"))) return true; } catch (e) {}
+      try { if (glassName(bg.effect())) return true; } catch (e) {}
+    }
+  } catch (e) {}
+  const name = cname(view);
+  if (/QuickActions|CoverSheetButton/.test(name)) return true;
+  return GLASS_CLASSES.test(name);
 }
 function alphaOf(view) {
   try {
@@ -178,6 +197,19 @@ function dumpView(view, tag) {
   }
   say(bits.join(" "));
   say("chain", chain(view));
+  if (/QuickActions|CoverSheetButton/.test(cname(view))) {
+    const kids = attempt("subviews", () => view.subviews(), []) || [];
+    for (const kid of kids) {
+      const kidBits = ["child", cname(kid), "frame=" + frameOf(kid)];
+      try { kidBits.push("hidden=" + !!kid.isHidden()); } catch (e) {}
+      kidBits.push("alpha=" + alphaOf(kid));
+      for (const sel of VIEW_SELS) {
+        if (!has(kid, sel)) continue;
+        kidBits.push(sel + "=" + short(attempt(sel, () => kid.call(sel), null)));
+      }
+      say(kidBits.join(" "));
+    }
+  }
 }
 function viewKey(view) {
   try { return String(view); } catch (e) { return cname(view) + " " + frameOf(view); }
