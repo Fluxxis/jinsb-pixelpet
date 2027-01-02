@@ -40,12 +40,12 @@
   {
    "id": "local.flexclock",
    "name": "FlexClock",
-   "version": "0.6",
+   "version": "0.7",
    "author": "Lumid, after tr3tol",
-   "description": "Lock screen clock made of pictures: Базовый, Pixel, CRT and Sakura digits, animated or still, with size, spacing and tint. For iOS 27. Port of FlexClock (GPL-3.0).",
+   "description": "Lock screen clock made of pictures: Базовый, Девочки, Pixel, CRT and Sakura digits, animated or still, with size, spacing and tint. For iOS 27. Port of FlexClock (GPL-3.0).",
    "section": "Lock Screen",
-   "file": "packages/local.flexclock-0.6.json",
-   "sha256": "7d75b612a0410caf8e11871b0e2808e9a4d51533f1fb00928fb18ff6c144461a",
+   "file": "packages/local.flexclock-0.7.json",
+   "sha256": "e7b9ac140934895f329fccd969e234d767b95f87c29071884865230ae721f6c0",
    "icon": "icons/local.flexclock.png"
   },
   {
