@@ -1,10 +1,11 @@
-// NoLiquidGlass 1.8 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 1.9 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
 // 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
 // 1.6 leaves the lock-screen clock spacer transparent.
 // 1.7 keeps the classic notification look off the lock-screen layout path.
 // 1.8 keeps older notifications matte and reapplies after the wake glass pass.
+// 1.9 blocks glass again whenever a notification platter is reconfigured.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -423,11 +424,16 @@ function installKeyboard18(install) {
  }
  function isNotificationCard(card) {
  if (!card || isClockSpacerCard(card)) return false;
+ try { if (platterType && card.isKindOfClass_(platterType)) return true; } catch (e) {}
  try { if (isNotificationHost(card.superview())) return true; } catch (e) {}
  return ancestorMatch(card, 6);
  }
  function isNotificationContent(view) {
- try { return isNotificationCard(view && view.superview()); } catch (e) { return false; }
+ try {
+ const host = view && view.superview();
+ if (isClockSpacerCard(host)) return false;
+ return isNotificationCard(host);
+ } catch (e) { return false; }
  }
  function scheduleNotificationRefresh() {
  if (!on("notifications")) return;
@@ -482,26 +488,13 @@ function installKeyboard18(install) {
  } catch (e) {}
  } finally { updating = false; }
  }
- function platterHasGlass(card, content) {
- if (contentHasGlass(content) || contentHasGlass(card)) return true;
- try {
- const subs = card.subviews();
- const n = subs && typeof subs.count === "function" ? Number(subs.count()) : (subs ? subs.length : 0);
- for (let i = 0; i < n && i < 6; i++) {
- const sub = subs.objectAtIndex_ ? subs.objectAtIndex_(i) : subs[i];
- if (contentHasGlass(sub)) return true;
- try { if (is(sub, glassViewType) && isEffect(sub.effect())) return true; } catch (e) {}
- }
- } catch (e) {}
- return false;
- }
  function alreadyClassic(card, content) {
  if (!frostedCards.objectForKey_(card)) return false;
  try {
  const material = card.call("backgroundMaterialView") || card.call("backgroundView");
  if (material && (material.isHidden() || Number(material.alpha()) === 0)) return false;
  } catch (e) {}
- return !platterHasGlass(card, content);
+ return !contentHasGlass(content);
  }
  function classicNotificationCard(card) {
  if (!card || !on("notifications") || updating || !isNotificationCard(card)) return;
@@ -515,15 +508,6 @@ function installKeyboard18(install) {
  clearContentGlass(content);
  if (!shown) assign(content, "notifications", true);
  }
- try {
- const subs = card.subviews();
- const n = subs && typeof subs.count === "function" ? Number(subs.count()) : (subs ? subs.length : 0);
- for (let i = 0; i < n && i < 6; i++) {
- const sub = subs.objectAtIndex_ ? subs.objectAtIndex_(i) : subs[i];
- if (is(sub, glassViewType) && isEffect(sub.effect())) assign(sub, "notifications", false, "effect");
- else clearContentGlass(sub);
- }
- } catch (e) {}
  frostedCards.setObject_forKey_(true, card);
  }
  function restoreClassicNotes() {
@@ -551,6 +535,11 @@ function installKeyboard18(install) {
  if (on("notifications") && is(card,cls("NCPlatterView")) && !isClockSpacerCard(card)) return false;
  return orig();
  });
+ install("NCPlatterView","_configureGlassIfNecessary",(card,orig) => {
+ const result = orig();
+ if (on("notifications") && !isClockSpacerCard(card)) classicNotificationCard(card);
+ return result;
+ });
  install("NCPlatterView","didMoveToWindow",(card,orig) => {
  orig();
  if (!card.window()) return;
@@ -565,15 +554,21 @@ function installKeyboard18(install) {
  install("PLPlatterCustomContentView","_setGlassEffect:",(view,orig,effect) => {
  if (!on("notifications") || updating || !effect || !isNotificationContent(view)) return orig();
  orig(null);
+ classicNotificationCard(view.superview());
  });
  install("PLPlatterCustomContentView","_setBackground:",(view,orig,material) => {
  if (!on("notifications") || updating || !material || !isNotificationContent(view)) return orig();
- if (is(material, glass) || isEffect(material)) return orig(null);
+ if (is(material, glass) || isEffect(material)) {
+ orig(null);
+ classicNotificationCard(view.superview());
+ return;
+ }
  return orig();
  });
  install("NCPlatterView","_setGlassEffect:",(view,orig,effect) => {
  if (!on("notifications") || updating || !effect || !isNotificationCard(view)) return orig();
  orig(null);
+ classicNotificationCard(view);
  });
  install("CSCoverSheetViewController","_shouldAllowGlassCoverSheet",(controller,orig) =>
  on("notifications") ? false : orig());
@@ -585,9 +580,15 @@ function installKeyboard18(install) {
  });
  install("UIView","nc_configureGlassWithGlassConfiguration:",(view,orig,config) => {
  if (!config || !on("notifications") || updating) return orig();
- if (!ancestorMatch(view, 6) || isClockSpacerCard(view)) return orig();
- try { if (isClockSpacerCard(view.superview())) return orig(); } catch (e) {}
+ try { if (isClockSpacerCard(view) || isClockSpacerCard(view.superview())) return orig(); } catch (e) {}
+ try {
+ if (isNotificationContent(view) || isNotificationCard(view) || ancestorMatch(view, 6)) {
  assign(view,"notifications");
+ classicNotificationCard(is(view, platterType) ? view : view.superview());
+ return;
+ }
+ } catch (e) {}
+ return orig();
  });
 
  // Preserve UIKit's own transforms, clipping and animation timing. Type
