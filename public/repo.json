@@ -107,12 +107,12 @@
   {
    "id": "com.fluxxis.noliquidglass",
    "name": "NoLiquidGlass",
-   "version": "0.1",
-   "author": "Fluxxis",
-   "description": "Placeholder. Liquid Glass removal is not implemented yet.",
+   "version": "1.2",
+   "author": "Fluxxis, after meowfox",
+   "description": "Revert Liquid Glass. Port of noglass by meowfox: https://x.com/themeowfox. Original repo: https://jinsb.meowfox.net",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.noliquidglass-0.1.json",
-   "sha256": "6e4de059ea9fa37fa8fda7bcb744453e1e684d7279d7625263cbe222d399e814",
+   "file": "packages/com.fluxxis.noliquidglass-1.2.json",
+   "sha256": "db62d4daf042dc362a3cc2bb6240e521e801ba963a5e0df2d0501a632d7b5ae9",
    "icon": "icons/com.fluxxis.noliquidglass.png"
   },
   {

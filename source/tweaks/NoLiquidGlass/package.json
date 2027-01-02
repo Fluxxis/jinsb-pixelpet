@@ -1,14 +1,88 @@
 {
   "id": "com.fluxxis.noliquidglass",
   "name": "NoLiquidGlass",
-  "version": "0.1",
-  "author": "Fluxxis",
+  "version": "1.2",
+  "author": "Fluxxis, after meowfox",
   "section": "SpringBoard",
-  "description": "Placeholder. Liquid Glass removal is not implemented yet.",
+  "description": "Revert Liquid Glass. Port of noglass by meowfox: https://x.com/themeowfox. Original repo: https://jinsb.meowfox.net",
   "prefs": [
     {
-      "kind": "note",
-      "title": "This tweak is empty for now. It does nothing until the Liquid Glass removal is added."
+      "kind": "switch",
+      "key": "dock",
+      "title": "Dock Blur",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "thick",
+      "title": "Stronger Dock Blur",
+      "default": false
+    },
+    {
+      "kind": "switch",
+      "key": "folders",
+      "title": "Folders & App Library",
+      "default": true
+    },
+    {
+      "key": "spotlight",
+      "title": "Search & Spotlight",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "notifications",
+      "title": "Notification Backgrounds",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "keyboard",
+      "title": "Classic Keyboard",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "cc",
+      "title": "Control Center Blur",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "dark",
+      "title": "Darker Control Center",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "tiles",
+      "title": "Frosted Controls",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "custom",
+      "title": "Media Player & Sliders",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "networks",
+      "title": "Classic Wi-Fi Menu",
+      "default": true
+    },
+    {
+      "key": "system",
+      "title": "Replace Other Glass Effects",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "inspect",
+      "title": "Log Background Changes",
+      "default": false
     }
   ]
 }
