@@ -1,8 +1,8 @@
-// GlassDump 1.2 for 34306/jinsb (iOS 27)
+// GlassDump 1.3 for 34306/jinsb (iOS 27)
 // Read-only dump of Liquid Glass on the current SpringBoard screen.
 // No hooks, no visual changes. Walks only known glass hosts, not the whole tree.
 
-const VERSION = "1.2";
+const VERSION = "1.3";
 const CLASS_NAMES = [
   "UIGlassEffect",
   "UIGlassContainerEffect",
@@ -51,7 +51,8 @@ const SCAN_CLASSES = [
   "CCUIContentModuleContentContainerView",
   "CCUIModularControlCenterOverlayViewController",
   "_UILiquidLensView",
-  "_UIGlassView"
+  "_UIGlassView",
+  "_UISliderGlassVisualElement"
 ];
 const KNOWN_SELS = [
   "_glassEffect",
@@ -72,8 +73,9 @@ const VIEW_SELS = [
   "backgroundView",
   "backgroundMaterialView"
 ];
-const MAX_DUMPS = 80;
-const MAX_PER_CLASS = 10;
+const MAX_DUMPS = 40;
+const MAX_PER_CLASS = 8;
+const GLASS_CLASSES = /^(UIGlassEffect|UIGlassContainerEffect|_UIViewGlass|NCGlassGroupView|CSCoverSheetSDFView|_UILiquidLensView|_UIGlassView|_UISliderGlassVisualElement)$/;
 
 let active = true;
 let started = false;
@@ -81,6 +83,7 @@ let stopWatch = null;
 let dumpedViews = new Set();
 let lastContext = "";
 let lastCounts = "";
+let limitLogged = false;
 
 function say(...a) { log("[GlassDump]", ...a); }
 function attempt(what, fn, otherwise) {
@@ -118,22 +121,24 @@ function chain(view) {
   }
   return out.join(" < ");
 }
+function glassName(v) {
+  const n = cname(v);
+  return n === "UIGlassEffect" || n === "UIGlassContainerEffect" || n === "_UIViewGlass";
+}
 function isGlassish(view) {
   if (!view) return false;
-  try { if (view.call("_glassEffect")) return true; } catch (e) {}
-  try { if (view.call("_glassContainerEffect")) return true; } catch (e) {}
+  try { if (glassName(view.call("_glassEffect"))) return true; } catch (e) {}
+  try { if (glassName(view.call("_glassContainerEffect"))) return true; } catch (e) {}
+  try { if (glassName(view.call("_background"))) return true; } catch (e) {}
+  try { if (glassName(view.effect())) return true; } catch (e) {}
+  return GLASS_CLASSES.test(cname(view));
+}
+function alphaOf(view) {
   try {
-    const bg = view.call("_background");
-    const n = cname(bg);
-    if (n === "_UIViewGlass" || n === "UIGlassEffect" || n === "UIGlassContainerEffect") return true;
-  } catch (e) {}
-  try {
-    const effect = view.effect();
-    const n = cname(effect);
-    if (n === "UIGlassEffect" || n === "UIGlassContainerEffect") return true;
-  } catch (e) {}
-  const name = cname(view);
-  return /Glass|Platter|Material|VisualEffect|SDFView|LensView/.test(name);
+    const n = Number(view.alpha());
+    if (n >= 0 && n <= 1) return n.toFixed(2);
+    return String(view.alpha());
+  } catch (e) { return "?"; }
 }
 function dumpClasses() {
   try { say("device", device.model, device.system, device.width + "x" + device.height); }
@@ -166,7 +171,7 @@ function windowContext() {
 function dumpView(view, tag) {
   const bits = [tag, cname(view), "frame=" + frameOf(view)];
   try { bits.push("hidden=" + !!view.isHidden()); } catch (e) {}
-  try { bits.push("alpha=" + Number(view.alpha()).toFixed(2)); } catch (e) {}
+  bits.push("alpha=" + alphaOf(view));
   for (const sel of VIEW_SELS) {
     if (!has(view, sel)) continue;
     bits.push(sel + "=" + short(attempt(sel, () => view.call(sel), null)));
@@ -197,7 +202,10 @@ function scanViews() {
       const key = viewKey(view);
       if (dumpedViews.has(key)) continue;
       if (dumpedViews.size >= MAX_DUMPS) {
-        say("dump limit reached; open the next screen and turn Dump Again on");
+        if (!limitLogged) {
+          limitLogged = true;
+          say("dump limit reached; open the next screen and turn Dump Again on");
+        }
         return;
       }
       dumpedViews.add(key);
@@ -235,6 +243,7 @@ function resetDump() {
   dumpedViews = new Set();
   lastContext = "";
   lastCounts = "";
+  limitLogged = false;
 }
 
 onSwitch(on => {
