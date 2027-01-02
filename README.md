@@ -9,7 +9,7 @@
 - **GitHub Pages:** `https://fluxxis.github.io/jinsb-pixelpet/repo.json`
 - **Raw GitHub:** `https://raw.githubusercontent.com/Fluxxis/jinsb-pixelpet/main/public/repo.json`
 
-После этого пакеты появятся в каталоге. Для твиков SpringBoard: Tweaks → включить → Inject. Hide Telegram Plaque ставится через **Apps** → Telegram → Inject. OP About Phone тоже SpringBoard-твик: откройте Настройки и нажмите кнопку About.
+После этого пакеты появятся в каталоге. Для твиков SpringBoard: Tweaks → включить → Inject. Hide Telegram Plaque ставится через **Apps** → Telegram → Inject. OP About Phone тоже SpringBoard-твик: откройте Настройки → Основные → Об этом устройстве.
 
 ## Пакеты
 
@@ -28,7 +28,7 @@
 | NoLiquidGlass | 2.6 | SpringBoard | Возвращает вид без Liquid Glass: порт noglass от meowfox |
 | GlassDump | 1.7 | SpringBoard | Только читает Liquid Glass на текущем экране SpringBoard и пишет его во вкладку Log |
 | PhoshHome | 1.0 | Home Screen | Телефонный Linux: панель, часы, избранное, шторка приложений свайпом вверх |
-| OP About Phone | 1.0 | Settings | Страница «Об этом устройстве» в стиле OxygenOS: имя, iOS, память, чип, батарея, RAM и камеры |
+| OP About Phone | 1.1 | Settings | Страница «Об этом устройстве» в стиле OxygenOS: имя, iOS, память, чип, батарея, RAM и камеры |
 | PixelPet | 1.3 | Home Screen | Плавающий пиксель-питомец, 24 персонажа |
 | Qennnt Windows | 1.11 | SpringBoard | Долгое нажатие на карточку в App Switcher открывает приложение в окне |
 

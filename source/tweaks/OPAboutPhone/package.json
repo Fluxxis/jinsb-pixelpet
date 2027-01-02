@@ -1,23 +1,11 @@
 {
   "id": "com.qennnt.opaboutphone",
   "name": "OP About Phone",
-  "version": "1.0",
+  "version": "1.1",
   "author": "qennnt",
   "section": "Settings",
-  "description": "OxygenOS-style About page with the real device name, iOS version, storage, chip, battery, RAM and cameras. Open Settings and tap About, or use Open now.",
+  "description": "OxygenOS-style About page with the real device name, iOS version, storage, chip, battery, RAM and cameras. Opens by itself in Settings > General > About and leaves the real Back button free.",
   "prefs": [
-    {
-      "key": "openNow",
-      "title": "Open now",
-      "kind": "switch",
-      "default": false
-    },
-    {
-      "key": "settingsChip",
-      "title": "About button in Settings",
-      "kind": "switch",
-      "default": true
-    },
     {
       "key": "heroStyle",
       "title": "Header background",
@@ -75,7 +63,7 @@
     },
     {
       "kind": "note",
-      "title": "jinsb cannot inject Settings, so this page is drawn over the system. Open Settings and tap About in the top-right corner. Empty override fields use the values of this iPhone. After a respring, Inject again."
+      "title": "Open Settings > General > About. The OxygenOS page appears under the real navigation bar, and the system Back button stays in the top-left corner. Empty override fields use the values of this iPhone. After a respring, Inject again."
     }
   ]
 }

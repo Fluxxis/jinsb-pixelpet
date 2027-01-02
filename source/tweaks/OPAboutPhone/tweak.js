@@ -1,7 +1,7 @@
-// OP About Phone 1.0 for 34306/jinsb (iOS 27)
+// OP About Phone 1.1 for 34306/jinsb (iOS 27)
 // OxygenOS-style About page, rewritten for SpringBoard. Settings itself is not injected.
+// The overlay starts below the real Settings navigation bar, so the system Back button stays usable.
 
-const TAG = 0x4F504142;
 const PREFS = "com.apple.Preferences";
 
 const say = (...a) => log("OPAboutPhone:", ...a);
@@ -59,23 +59,37 @@ const PHONES = {
 };
 
 const WORDS = {
-  en: { about: "About", back: "Back", storage: "Storage", name: "Device name", cpu: "Processor", battery: "Battery", ram: "RAM", cameras: "Cameras", model: "Model number", build: "Build", chip: "Mobile Platform", cell: "lithium-ion battery", chipBtn: "About" },
-  ru: { about: "Об этом устройстве", back: "Назад", storage: "Память", name: "Имя устройства", cpu: "Процессор", battery: "Батарея", ram: "RAM", cameras: "Камеры", model: "Номер модели", build: "Сборка", chip: "Mobile Platform", cell: "литий-ионная батарея", chipBtn: "Об устройстве" },
-  uk: { about: "Про цей пристрій", back: "Назад", storage: "Пам'ять", name: "Ім'я пристрою", cpu: "Процесор", battery: "Батарея", ram: "RAM", cameras: "Камери", model: "Номер моделі", build: "Збірка", chip: "Mobile Platform", cell: "літій-іонна батарея", chipBtn: "Про пристрій" },
-  pl: { about: "To urządzenie", back: "Ogólne", storage: "Storage", name: "Device name", cpu: "Procesor", battery: "Bateria", ram: "RAM", cameras: "Aparaty", model: "Numer modelu", build: "Build", chip: "Mobile Platform", cell: "bateria litowo-jonowa", chipBtn: "About" }
+  en: { about: "About", back: "Back", storage: "Storage", name: "Device name", cpu: "Processor", battery: "Battery", ram: "RAM", cameras: "Cameras", model: "Model number", build: "Build", chip: "Mobile Platform", cell: "lithium-ion battery" },
+  ru: { about: "Об этом устройстве", back: "Назад", storage: "Память", name: "Имя устройства", cpu: "Процессор", battery: "Батарея", ram: "RAM", cameras: "Камеры", model: "Номер модели", build: "Сборка", chip: "Mobile Platform", cell: "литий-ионная батарея" },
+  uk: { about: "Про цей пристрій", back: "Назад", storage: "Пам'ять", name: "Ім'я пристрою", cpu: "Процесор", battery: "Батарея", ram: "RAM", cameras: "Камери", model: "Номер моделі", build: "Збірка", chip: "Mobile Platform", cell: "літій-іонна батарея" },
+  pl: { about: "To urządzenie", back: "Ogólne", storage: "Storage", name: "Device name", cpu: "Procesor", battery: "Bateria", ram: "RAM", cameras: "Aparaty", model: "Numer modelu", build: "Build", chip: "Mobile Platform", cell: "bateria litowo-jonowa" }
 };
+
+const ABOUT_TITLES = [
+  "about", "about this iphone", "about this ipad",
+  "об этом устройстве", "про цей пристрій", "пра гэта прылада",
+  "to urządzenie", "informacje", "über dieses iphone",
+  "à propos", "informazioni", "acerca de", "sobre este iphone",
+  "关于本机", "關於本機", "このデバイスについて", "このiphoneについて"
+];
+const ABOUT_MARKERS = [
+  "serial number", "серийный номер", "серійний номер", "numer seryjny",
+  "model name", "имя модели", "название модели", "model number", "номер модели",
+  "ios version", "версия ios", "версия по",
+  "imei", "meid", "iccid", "carrier lock", "coverage",
+  "parts and service", "certificate trust", "legal & regulatory",
+  "серийный", "seryjny", "序列号", "シリアル番号"
+];
 
 let on = true;
 let hooked = false;
 let front = "";
 let pageWin = null;
-let chipWin = null;
 let pageOpen = false;
-let openedFromPrefs = false;
-let lastOpenPref = false;
 let watchStop = null;
-let tapLock = 0;
-let chipShown = false;
+let lastDetectLog = 0;
+let visionReady = false;
+let missCount = 0;
 
 function prefOn(key, fallback) {
   const v = pref(key);
@@ -291,13 +305,13 @@ function label(parent, frame, text, size, weight, color, align) {
   parent.addSubview_(l);
   return l;
 }
-function tapView(parent, frame, tag) {
-  const v = cls("UIView").alloc().initWithFrame_(frame);
-  v.setTag_(tag);
-  v.setUserInteractionEnabled_(true);
-  v.setBackgroundColor_(cls("UIColor").clearColor());
-  parent.addSubview_(v);
-  return v;
+function navHeight() {
+  const [, H] = screenSize();
+  try {
+    const insets = cls("UIApplication").sharedApplication().windows().firstObject().safeAreaInsets();
+    if (insets && insets[0] > 20) return Math.round(insets[0] + 52);
+  } catch (e) {}
+  return H >= 800 ? 108 : 96;
 }
 
 function collectInfo() {
@@ -322,40 +336,13 @@ function collectInfo() {
   };
 }
 
-function hideChip() {
-  chipShown = false;
-  if (!chipWin) return;
-  chipWin.setHidden_(true);
-  chipWin.setUserInteractionEnabled_(false);
-}
 function closePage() {
   pageOpen = false;
-  openedFromPrefs = false;
+  missCount = 0;
   if (pageWin) {
     pageWin.setHidden_(true);
     pageWin.setUserInteractionEnabled_(false);
   }
-  syncChip();
-}
-function syncChip() {
-  const show = on && prefOn("settingsChip", true) && front === PREFS && !pageOpen;
-  if (!show) { hideChip(); return; }
-  if (chipShown && chipWin && !chipWin.isHidden()) return;
-  const [W] = screenSize();
-  if (!chipWin) chipWin = makeWindow([W - 118, 54, 106, 32], 1200);
-  if (!chipWin) return;
-  chipWin.setFrame_([W - 118, 54, 106, 32]);
-  const root = rootOf(chipWin);
-  clearView(root);
-  root.setBackgroundColor_(rgb(1, 0.42, 0.18, 0.96));
-  root.layer().setCornerRadius_(16);
-  root.layer().setMasksToBounds_(true);
-  label(root, [0, 0, 106, 32], t("chipBtn"), 13, 0.45, white(1), 1);
-  tapView(root, [0, 0, 106, 32], TAG + 2);
-  chipWin.setHidden_(false);
-  chipWin.setUserInteractionEnabled_(true);
-  attempt("chip show", () => chipWin.makeKeyAndVisible());
-  chipShown = true;
 }
 
 function specRow(parent, y, w, icon, title, value, sub, dark) {
@@ -378,19 +365,15 @@ function buildPage() {
   const [W, H] = screenSize();
   const dark = isDark();
   const info = collectInfo();
-  if (!pageWin) pageWin = makeWindow([0, 0, W, H], 1400);
+  const top = navHeight();
+  if (!pageWin) pageWin = makeWindow([0, top, W, H - top], 1400);
   if (!pageWin) return;
-  pageWin.setFrame_([0, 0, W, H]);
+  pageWin.setFrame_([0, top, W, H - top]);
   const root = rootOf(pageWin);
   clearView(root);
   root.setBackgroundColor_(dark ? black(1) : rgb(0.95, 0.95, 0.97, 1));
 
-  const navH = 98;
-  tapView(root, [8, 50, 92, 40], TAG + 1);
-  label(root, [18, 54, 80, 32], "‹  " + t("back"), 17, 0.3, rgb(0.04, 0.48, 1, 1), 0);
-  label(root, [90, 56, W - 180, 28], t("about"), 17, 0.45, dark ? white(1) : black(1), 1);
-
-  const scroll = cls("UIScrollView").alloc().initWithFrame_([0, navH, W, H - navH]);
+  const scroll = cls("UIScrollView").alloc().initWithFrame_([0, 0, W, H - top]);
   scroll.setAlwaysBounceVertical_(true);
   scroll.setShowsVerticalScrollIndicator_(false);
   root.addSubview_(scroll);
@@ -498,16 +481,14 @@ function buildPage() {
   scroll.setContentSize_([W, y]);
 }
 
-function openPage(fromPrefs) {
+function openPage() {
   if (!on) return;
   buildPage();
   if (!pageWin) return;
   pageOpen = true;
-  openedFromPrefs = !!fromPrefs;
+  missCount = 0;
   pageWin.setHidden_(false);
   pageWin.setUserInteractionEnabled_(true);
-  attempt("show", () => pageWin.makeKeyAndVisible());
-  hideChip();
   say("opened", collectInfo().marketing, collectInfo().version);
 }
 
@@ -523,34 +504,158 @@ function settingsFront() {
   }, false);
 }
 
+function pushText(out, value) {
+  if (value === null || value === undefined) return;
+  const text = String(value).trim();
+  if (text) out.push(text);
+}
+function walkAX(obj, out, depth) {
+  if (!obj || depth > 10 || out.length > 80) return;
+  attempt("ax", () => {
+    if (has(obj, "accessibilityLabel")) pushText(out, obj.accessibilityLabel());
+    if (has(obj, "accessibilityValue")) pushText(out, obj.accessibilityValue());
+    if (has(obj, "text")) pushText(out, obj.text());
+    if (has(obj, "title")) pushText(out, obj.title());
+  });
+  attempt("ax kids", () => {
+    if (has(obj, "accessibilityElements")) {
+      for (const el of asList(obj.accessibilityElements())) walkAX(el, out, depth + 1);
+    }
+  });
+  attempt("ax views", () => {
+    if (has(obj, "subviews")) {
+      for (const sub of asList(obj.subviews())) walkAX(sub, out, depth + 1);
+    }
+  });
+}
+function axTexts() {
+  const out = [];
+  const names = ["_UIScenePresentationView", "_UISceneHostingView", "_UISceneLayerHostContainerView", "FBSceneHostView", "_UIRemoteView"];
+  for (const name of names) {
+    if (!cls(name)) continue;
+    try { for (const view of views(name)) walkAX(view, out, 0); } catch (e) {}
+  }
+  return out;
+}
+function joined(list) {
+  return list.join(" | ").toLowerCase();
+}
+function hasMarker(list) {
+  const text = joined(list);
+  for (const marker of ABOUT_MARKERS) if (text.indexOf(marker) >= 0) return true;
+  return false;
+}
+function titleLooksAbout(list) {
+  for (const raw of list) {
+    const text = String(raw).trim().toLowerCase();
+    for (const title of ABOUT_TITLES) {
+      if (text === title || text.indexOf(title) === 0) return true;
+    }
+  }
+  return false;
+}
+function ensureVision() {
+  if (visionReady || cls("VNRecognizeTextRequest")) return (visionReady = !!cls("VNRecognizeTextRequest"));
+  try {
+    if (typeof T !== "undefined" && T.C && T.mem) {
+      try { T.C("dlopen", T.mem("/System/Library/Frameworks/Vision.framework/Vision"), 1n); }
+      catch (e) { T.C("dlopen", T.mem("/System/Library/Frameworks/Vision.framework/Vision"), 1); }
+    }
+  } catch (e) { say("vision", e); }
+  visionReady = !!cls("VNRecognizeTextRequest");
+  return visionReady;
+}
+function captureScreen() {
+  try {
+    if (typeof T !== "undefined" && T.C) {
+      for (const name of ["_UICreateScreenUIImage", "_UICreateScreenUIImageWithRotation"]) {
+        let p = 0;
+        try { p = T.C(name, 1n); } catch (e) { try { p = T.C(name, 1); } catch (e2) { continue; } }
+        if (!p) continue;
+        try { return T.wrap(T.nativeAt(p)); } finally { try { T.C("objc_release", p); } catch (e) {} }
+      }
+    }
+  } catch (e) {}
+  return attempt("scene snap", () => {
+    const scene = prefsScene();
+    if (!scene) return null;
+    let snap = null;
+    if (has(scene, "createSnapshot")) snap = scene.createSnapshot();
+    if (!snap && has(scene, "snapshotContext") && has(scene, "createSnapshotWithContext:")) snap = scene.createSnapshotWithContext_(scene.snapshotContext());
+    if (!snap) return null;
+    if (has(snap, "capture")) try { snap.capture(); } catch (e) {}
+    if (has(snap, "CGImage") && snap.CGImage()) return cls("UIImage").imageWithCGImage_(snap.CGImage());
+    return null;
+  }, null);
+}
+function prefsScene() {
+  return attempt("prefs scene", () => {
+    const helper = cls("MWSceneHelper");
+    if (helper && has(helper, "getFBScene:")) {
+      const scene = helper.getFBScene_(PREFS);
+      if (scene) return scene;
+    }
+    const mgr = cls("FBSceneManager") && cls("FBSceneManager").sharedInstance();
+    if (mgr && has(mgr, "sceneWithIdentifier:")) return mgr.sceneWithIdentifier_(PREFS);
+    return null;
+  }, null);
+}
+function ocrTexts(image) {
+  if (!image || !ensureVision()) return [];
+  return attempt("ocr", () => {
+    const req = cls("VNRecognizeTextRequest").alloc().init();
+    try { req.setRecognitionLevel_(1); } catch (e) {}
+    const handler = cls("VNImageRequestHandler").alloc().initWithCGImage_options_(image.CGImage(), null);
+    handler.performRequests_error_([req], null);
+    const out = [];
+    for (const item of asList(req.results())) {
+      try {
+        const top = item.topCandidates_(1);
+        const first = asList(top)[0];
+        if (first && has(first, "string")) pushText(out, first.string());
+      } catch (e) {}
+    }
+    return out;
+  }, []);
+}
+function aboutVisible() {
+  const ax = axTexts();
+  if (hasMarker(ax)) return true;
+  const image = captureScreen();
+  if (!image) return pageOpen && settingsFront() && missCount < 3;
+  const texts = ocrTexts(image);
+  if (hasMarker(texts)) return true;
+  if (pageOpen && titleLooksAbout(texts.slice(0, 5))) return true;
+  const now = Date.now();
+  if (now - lastDetectLog > 4000) {
+    lastDetectLog = now;
+    say("scan", "ax", ax.length, "ocr", texts.length, texts.slice(0, 6).join(" / "));
+  }
+  return false;
+}
+
 function watch() {
   if (!on) return;
   const nowFront = settingsFront() ? PREFS : (front === PREFS ? "" : front);
   if (nowFront === PREFS) front = PREFS;
   else if (front === PREFS && !settingsFront()) front = "";
-  if (front !== PREFS && pageOpen && !openedFromPrefs) closePage();
-  else syncChip();
-}
-
-function handleTap(tag) {
-  const now = Date.now();
-  if (now - tapLock < 280) return;
-  tapLock = now;
-  if (tag === TAG + 1) closePage();
-  else if (tag === TAG + 2) openPage(false);
-}
-
-function hitTag(win, point) {
-  if (!win || !point) return 0;
-  const root = rootOf(win);
-  const hit = attempt("hit", () => root.hitTest_withEvent_(point, null), null);
-  let view = hit;
-  for (let i = 0; i < 8 && view; i++) {
-    const tag = attempt("tag", () => Number(view.tag()), 0);
-    if (tag === TAG + 1 || tag === TAG + 2) return tag;
-    view = attempt("super", () => view.superview(), null);
+  if (front !== PREFS) {
+    if (pageOpen) closePage();
+    return;
   }
-  return 0;
+  const visible = aboutVisible();
+  if (visible) {
+    missCount = 0;
+    if (!pageOpen) openPage();
+    else if (pageWin) {
+      const [W, H] = screenSize();
+      const top = navHeight();
+      pageWin.setFrame_([0, top, W, H - top]);
+    }
+  } else if (pageOpen) {
+    missCount += 1;
+    if (missCount >= 2) closePage();
+  }
 }
 
 function setupHooks() {
@@ -561,49 +666,24 @@ function setupHooks() {
     front = display && has(display, "bundleIdentifier") ? String(display.bundleIdentifier() || "") : "";
     after(0.05, watch);
   });
-  hook("UIWindow", "sendEvent:", (self, orig, event) => {
-    orig(event);
-    try {
-      if (!on || !event || Number(event.type()) !== 0) return;
-      const mine = (pageOpen && self === pageWin) || (chipWin && self === chipWin && !chipWin.isHidden());
-      if (!mine) return;
-      const touches = asList(event.allTouches());
-      if (!touches.length) return;
-      const touch = touches[0];
-      if (Number(touch.phase()) !== 3) return;
-      const pt = touch.locationInView_(null);
-      handleTap(hitTag(self, pt));
-    } catch (e) {}
-  });
 }
 
 function boot() {
   if (!cls("UIApplication") || !cls("UIApplication").sharedApplication()) return false;
   setupHooks();
-  lastOpenPref = prefOn("openNow", false);
   onSwitch(state => {
     on = state;
-    if (!on) { closePage(); hideChip(); }
+    if (!on) closePage();
     else watch();
   });
-  onPrefs(() => {
-    const cur = prefOn("openNow", false);
-    chipShown = false;
-    if (cur !== lastOpenPref) {
-      lastOpenPref = cur;
-      if (cur) openPage(true);
-    } else if (pageOpen) {
-      buildPage();
-    }
-    syncChip();
-  });
-  if (!watchStop) watchStop = every(0.45, watch);
+  onPrefs(() => { if (pageOpen) buildPage(); });
+  if (!watchStop) watchStop = every(0.55, watch);
   watch();
-  say("1.0 ready", machineId(), phoneInfo().name);
+  say("1.1 ready", machineId(), phoneInfo().name);
   return true;
 }
 
-say("1.0");
+say("1.1");
 if (!attempt("boot", boot, false)) {
   say("waiting for SpringBoard");
   const stop = every(1.5, () => { if (attempt("boot", boot, false)) stop(); });

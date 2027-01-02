@@ -140,12 +140,12 @@
   {
    "id": "com.qennnt.opaboutphone",
    "name": "OP About Phone",
-   "version": "1.0",
+   "version": "1.1",
    "author": "qennnt",
-   "description": "OxygenOS-style About page with the real device name, iOS version, storage, chip, battery, RAM and cameras. Open Settings and tap About, or use Open now.",
+   "description": "OxygenOS-style About page with the real device name, iOS version, storage, chip, battery, RAM and cameras. Opens by itself in Settings > General > About and leaves the real Back button free.",
    "section": "Settings",
-   "file": "packages/com.qennnt.opaboutphone-1.0.json",
-   "sha256": "7aa4b28797c20cf1bfa0d3cd1c55337cff284a2e58822cdf6e891d992c3e110c",
+   "file": "packages/com.qennnt.opaboutphone-1.1.json",
+   "sha256": "56fb76456906309d4ab65e15a367bda8dc2d8fabc7b0f336beff57eb51573507",
    "icon": "icons/com.qennnt.opaboutphone.png"
   },
   {
