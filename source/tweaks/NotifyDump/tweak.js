@@ -1,8 +1,8 @@
-// GlassDump 1.6 for 34306/jinsb (iOS 27)
+// GlassDump 1.7 for 34306/jinsb (iOS 27)
 // Read-only dump of Liquid Glass on the current SpringBoard screen.
 // No hooks, no visual changes. Walks only known glass hosts, not the whole tree.
 
-const VERSION = "1.6";
+const VERSION = "1.7";
 const CLASS_NAMES = [
   "UIGlassEffect",
   "UIGlassContainerEffect",
@@ -19,6 +19,8 @@ const CLASS_NAMES = [
   "CSCoverSheetSDFView",
   "CSQuickActionsView",
   "CSQuickActionsButton",
+  "CSQuickActionImageGlyphView",
+  "CSProminentButtonControl",
   "CSProminentButtonsView",
   "CSCoverSheetButton",
   "UICoverSheetButton",
@@ -30,6 +32,8 @@ const CLASS_NAMES = [
   "NCSymbolButton",
   "NCInsetGroupedButton",
   "NCNotificationAppSectionListHeaderOptionsButton",
+  "NCToggleControl",
+  "NCToggleControlPair",
   "SBDockView",
   "SBFolderBackgroundView",
   "SBHLibraryPodBackgroundView",
@@ -43,6 +47,21 @@ const CLASS_NAMES = [
   "SBHomeScreenWindow"
 ];
 const SCAN_CLASSES = [
+  "CSQuickActionImageGlyphView",
+  "CSQuickActionsButton",
+  "CSProminentButtonControl",
+  "CSQuickActionsView",
+  "CSProminentButtonsView",
+  "NCNotificationListCoalescingControlsView",
+  "NCNotificationListCountIndicatorButton",
+  "NCSymbolButton",
+  "NCInsetGroupedButton",
+  "NCNotificationAppSectionListHeaderOptionsButton",
+  "NCToggleControl",
+  "NCToggleControlPair",
+  "NCNotificationListClearButton",
+  "NCNotificationClearAllView",
+  "NCMaterialButton",
   "UIVisualEffectView",
   "MTMaterialView",
   "NCGlassGroupView",
@@ -52,19 +71,8 @@ const SCAN_CLASSES = [
   "NCNotificationShortLookView",
   "CSCoverSheetView",
   "CSCoverSheetSDFView",
-  "CSQuickActionsView",
-  "CSQuickActionsButton",
-  "CSProminentButtonsView",
   "CSCoverSheetButton",
   "UICoverSheetButton",
-  "NCNotificationListClearButton",
-  "NCNotificationClearAllView",
-  "NCMaterialButton",
-  "NCNotificationListCoalescingControlsView",
-  "NCNotificationListCountIndicatorButton",
-  "NCSymbolButton",
-  "NCInsetGroupedButton",
-  "NCNotificationAppSectionListHeaderOptionsButton",
   "SBDockView",
   "SBFloatingDockPlatterView",
   "SBFolderBackgroundView",
@@ -98,7 +106,10 @@ const VIEW_SELS = [
   "effect",
   "backgroundView",
   "backgroundMaterialView",
-  "_backgroundEffectView"
+  "_backgroundEffectView",
+  "tintColor",
+  "glyphView",
+  "usesGlassMaterial"
 ];
 const MAX_DUMPS = 40;
 const MAX_PER_CLASS = 8;
@@ -167,7 +178,7 @@ function isGlassish(view) {
     }
   } catch (e) {}
   const name = cname(view);
-  if (/QuickActions|CoverSheetButton|CoalescingControls|CountIndicator|SymbolButton|InsetGroupedButton|HeaderOptionsButton/.test(name)) return true;
+  if (/QuickActions|QuickActionImageGlyph|ProminentButton|CoverSheetButton|CoalescingControls|CountIndicator|SymbolButton|InsetGroupedButton|HeaderOptionsButton|NCToggleControl/.test(name)) return true;
   return GLASS_CLASSES.test(name);
 }
 function alphaOf(view) {
@@ -215,18 +226,23 @@ function dumpView(view, tag) {
   }
   say(bits.join(" "));
   say("chain", chain(view));
-  if (/QuickActions|CoverSheetButton|CoalescingControls|CountIndicator|SymbolButton|InsetGroupedButton|HeaderOptionsButton/.test(cname(view))) {
-    const kids = attempt("subviews", () => view.subviews(), []) || [];
-    for (const kid of kids) {
-      const kidBits = ["child", cname(kid), "frame=" + frameOf(kid)];
-      try { kidBits.push("hidden=" + !!kid.isHidden()); } catch (e) {}
-      kidBits.push("alpha=" + alphaOf(kid));
-      for (const sel of VIEW_SELS) {
-        if (!has(kid, sel)) continue;
-        kidBits.push(sel + "=" + short(attempt(sel, () => kid.call(sel), null)));
-      }
-      say(kidBits.join(" "));
+  if (/QuickActions|QuickActionImageGlyph|ProminentButton|CoverSheetButton|CoalescingControls|CountIndicator|SymbolButton|InsetGroupedButton|HeaderOptionsButton|NCToggleControl/.test(cname(view))) {
+    dumpKids(view, 0);
+  }
+}
+function dumpKids(view, depth) {
+  if (!view || depth > 3) return;
+  const kids = attempt("subviews", () => view.subviews(), []) || [];
+  for (const kid of kids) {
+    const kidBits = [depth ? "nest" : "child", cname(kid), "frame=" + frameOf(kid)];
+    try { kidBits.push("hidden=" + !!kid.isHidden()); } catch (e) {}
+    kidBits.push("alpha=" + alphaOf(kid));
+    for (const sel of VIEW_SELS) {
+      if (!has(kid, sel)) continue;
+      kidBits.push(sel + "=" + short(attempt(sel, () => kid.call(sel), null)));
     }
+    say(kidBits.join(" "));
+    dumpKids(kid, depth + 1);
   }
 }
 function viewKey(view) {
@@ -245,10 +261,11 @@ function scanViews() {
     if (!cls(name)) continue;
     const list = attempt("views " + name, () => views(name), []) || [];
     let glassCount = 0;
+    let dumpedHere = 0;
     for (const view of list) {
       if (!isGlassish(view)) continue;
       glassCount++;
-      if (foundNew >= MAX_PER_CLASS) continue;
+      if (dumpedHere >= MAX_PER_CLASS) continue;
       const key = viewKey(view);
       if (dumpedViews.has(key)) continue;
       if (dumpedViews.size >= MAX_DUMPS) {
@@ -259,6 +276,7 @@ function scanViews() {
         return;
       }
       dumpedViews.add(key);
+      dumpedHere++;
       foundNew++;
       say("----", name, dumpedViews.size, "----");
       dumpView(view, name);

@@ -107,23 +107,23 @@
   {
    "id": "com.fluxxis.noliquidglass",
    "name": "NoLiquidGlass",
-   "version": "2.5",
+   "version": "2.6",
    "author": "Fluxxis, after meowfox",
    "description": "Revert Liquid Glass. Port of noglass by meowfox: https://x.com/themeowfox. Original repo: https://jinsb.meowfox.net",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.noliquidglass-2.5.json",
-   "sha256": "a6643a8b5b9ca2c394bbff15ce03bd1e8e711c6c177853ea047162fd9deddda8",
+   "file": "packages/com.fluxxis.noliquidglass-2.6.json",
+   "sha256": "73afe0141f9ae4b1763d01b086f444b9f026c561ebcbce974d67cf753789423b",
    "icon": "icons/com.fluxxis.noliquidglass.png"
   },
   {
    "id": "com.fluxxis.notifydump",
    "name": "GlassDump",
-   "version": "1.6",
+   "version": "1.7",
    "author": "Fluxxis",
    "description": "Read-only dump of Liquid Glass on the current SpringBoard screen: lock screen, Home Screen, folders, search, Control Center, banners and App Switcher. Writes to the jinsb Log. Does not change the look.",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.notifydump-1.6.json",
-   "sha256": "03445f93e71a8b9480d8898e5e4404a4bec644176b3e1d1949d466a5d04e76f4",
+   "file": "packages/com.fluxxis.notifydump-1.7.json",
+   "sha256": "3272a4671483bb6e72640105a4311f676a7cd2151a710299d24603f65e43dc8c",
    "icon": "icons/com.fluxxis.notifydump.png"
   },
   {

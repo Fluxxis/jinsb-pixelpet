@@ -1,4 +1,4 @@
-// NoLiquidGlass 2.5 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 2.6 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
 // 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
@@ -12,6 +12,7 @@
 // 2.3 sizes that blur to the inner 58 pt circle, not the 94 pt hit area.
 // 2.4 keeps both lock-screen glyphs white and frosts the notification clear button.
 // 2.5 uses the iOS 27 clear-control classes, because the old names are gone.
+// 2.6 keeps both lock-screen glyphs white after _updateStyle and frosts small notification controls.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -533,9 +534,18 @@ function installKeyboard18(install) {
  frostedCards.removeObjectForKey_(card);
  } finally { updating = false; }
  }
+ function dropClearPanels(view, depth) {
+ if (!view || depth > 8) return;
+ dropQuickPanel(view);
+ try {
+ for (const kid of view.subviews() || []) dropClearPanels(kid, depth + 1);
+ } catch (e) {}
+ }
  function refreshNotifications() {
  if (!on("notifications")) {
  restoreClassicNotes();
+ each("NCGlassGroupView", group => dropClearPanels(group, 0));
+ each("NCNotificationStructuredListView", list => dropClearPanels(list, 0));
  return;
  }
  each("NCPlatterView", classicNotificationCard);
@@ -544,6 +554,9 @@ function installKeyboard18(install) {
  each("NCSymbolButton", classicClearButton);
  each("NCInsetGroupedButton", classicClearButton);
  each("NCNotificationAppSectionListHeaderOptionsButton", classicClearButton);
+ each("NCToggleControl", classicClearButton);
+ each("NCToggleControlPair", classicClearButton);
+ frostSmallNotificationControls();
  }
  install("PLPlatterView","_shouldConfigureGlass",(card,orig) => {
  if (on("notifications") && is(card,cls("NCPlatterView")) && !isClockSpacerCard(card)) return false;
@@ -593,8 +606,12 @@ function installKeyboard18(install) {
  refreshNotifications();
  scheduleNotificationRefresh();
  });
- for (const name of ["NCNotificationListCoalescingControlsView","NCNotificationListCountIndicatorButton","NCSymbolButton","NCInsetGroupedButton","NCNotificationAppSectionListHeaderOptionsButton"]) {
+ for (const name of ["NCNotificationListCoalescingControlsView","NCNotificationListCountIndicatorButton","NCSymbolButton","NCInsetGroupedButton","NCNotificationAppSectionListHeaderOptionsButton","NCToggleControl","NCToggleControlPair"]) {
  install(name, "didMoveToWindow", (view, orig) => {
+ orig();
+ if (view.window()) classicClearButton(view);
+ });
+ install(name, "_updateStyle", (view, orig) => {
  orig();
  if (view.window()) classicClearButton(view);
  });
@@ -607,6 +624,10 @@ function installKeyboard18(install) {
  if (!config || !on("notifications") || updating) return orig();
  try { if (isClockSpacerCard(view) || isClockSpacerCard(view.superview())) return orig(); } catch (e) {}
  try {
+ if (smallNotificationControl(view)) {
+ classicClearButton(view);
+ return;
+ }
  if (isNotificationContent(view) || isNotificationCard(view) || ancestorMatch(view, 6)) {
  assign(view,"notifications");
  classicNotificationCard(is(view, platterType) ? view : view.superview());
@@ -654,6 +675,20 @@ function installKeyboard18(install) {
  }
  return false;
  }
+ function smallControl(view) {
+ try {
+ const box = view.bounds();
+ const w = box[2], h = box[3];
+ return w >= 20 && h >= 20 && w <= 160 && h <= 80;
+ } catch (e) { return false; }
+ }
+ function smallNotificationControl(view) {
+ if (!view || nearClockSpacer(view) || !smallControl(view)) return false;
+ try {
+ if (isNotificationCard(view) || isNotificationContent(view) || isClockSpacerCard(view)) return false;
+ } catch (e) {}
+ return ancestorMatch(view, 8) || onCoverSheet(view);
+ }
  function skipSystemGlass(view) {
  if (nearClockSpacer(view)) return true;
  if (wideView(view) && onCoverSheet(view)) return true;
@@ -662,6 +697,7 @@ function installKeyboard18(install) {
  if (name === "UIKBBackdropView" || name === "UIKBVisualEffectView" || name === "NCGlassGroupView") return true;
  } catch (e) {}
  try {
+ if (smallNotificationControl(view)) return false;
  if (on("notifications") && (isNotificationContent(view) || isNotificationCard(view) || ancestorMatch(view, 6)))
  return true;
  } catch (e) {}
@@ -712,6 +748,18 @@ function installKeyboard18(install) {
  orig();
  if (button.window()) classicQuickAction(button);
  });
+ install("CSQuickActionsButton", "_updateStyle", (button, orig) => {
+ orig();
+ if (button.window()) classicQuickAction(button);
+ });
+ install("CSProminentButtonControl", "_updateStyle", (button, orig) => {
+ orig();
+ if (button.window()) classicQuickAction(button);
+ });
+ install("CSQuickActionImageGlyphView", "layoutSubviews", (glyph, orig) => {
+ orig();
+ if (on("system")) tintQuickGlyphs(glyph, 0);
+ });
  function dropQuickPanel(host) {
  try {
  const panel = (host.subviews() || []).find(v => v.tag() === quickTag);
@@ -735,8 +783,15 @@ function installKeyboard18(install) {
  }
  return best;
  }
+ let stylingQuick = false;
  function classicQuickAction(button) {
- if (!button || !on("system") || updating) return;
+ if (!button || !on("system") || updating || stylingQuick) return;
+ stylingQuick = true;
+ try {
+ classicQuickActionBody(button);
+ } finally { stylingQuick = false; }
+ }
+ function classicQuickActionBody(button) {
  dropQuickPanel(button);
  updating = true;
  try {
@@ -745,7 +800,7 @@ function installKeyboard18(install) {
  } catch (e) {}
  } finally { updating = false; }
  const circle = innerQuickCircle(button);
- if (!circle) return;
+ if (circle) {
  dropQuickPanel(circle);
  updating = true;
  try {
@@ -764,14 +819,36 @@ function installKeyboard18(install) {
  if (circle.layer().cornerRadius() !== radius) circle.layer().setCornerRadius_(radius);
  } catch (e) {}
  panelIn(circle, quickTag, true, ultraThin, null, Math.min(...circle.bounds().slice(2)) / 2);
+ }
+ try {
+ if (button.respondsToSelector_("setUsesGlassMaterial:")) button.setUsesGlassMaterial_(false);
+ } catch (e) {}
+ try {
+ const effectView = button.respondsToSelector_("backgroundEffectView") ? button.backgroundEffectView() : null;
+ if (effectView) {
+ if (is(effectView, glassViewType)) assign(effectView, "system", false, "effect");
+ else stripGlass(effectView, "system");
+ }
+ } catch (e) {}
+ try { button.setTintColor_(cls("UIColor").whiteColor()); } catch (e) {}
+ try {
+ if (button.respondsToSelector_("glyphView")) tintQuickGlyphs(button.glyphView(), 0);
+ } catch (e) {}
  tintQuickGlyphs(button, 0);
  }
  function tintQuickGlyphs(view, depth) {
- if (!view || depth > 3) return;
+ if (!view || depth > 6) return;
+ const white = cls("UIColor").whiteColor();
+ try { view.setTintColor_(white); } catch (e) {}
  try {
- const name = String(view.call("class"));
- if (name.indexOf("Glyph") >= 0 || name.indexOf("Image") >= 0)
- view.setTintColor_(cls("UIColor").whiteColor());
+ if (view.respondsToSelector_("image") && view.respondsToSelector_("setImage:")) {
+ const image = view.image();
+ if (image && image.respondsToSelector_("imageWithRenderingMode:") && Number(image.renderingMode()) !== 2)
+ view.setImage_(image.imageWithRenderingMode_(2));
+ }
+ } catch (e) {}
+ try {
+ if (view.respondsToSelector_("setTintColor:")) view.setTintColor_(white);
  } catch (e) {}
  try {
  for (const kid of view.subviews() || []) tintQuickGlyphs(kid, depth + 1);
@@ -793,16 +870,58 @@ function installKeyboard18(install) {
  } catch (e) {}
  } finally { updating = false; }
  }
+ function stripGlassDeep(view, key, depth) {
+ if (!view || depth > 5) return;
+ try {
+ if (view.respondsToSelector_("_setGlassEffect:")) view.call("_setGlassEffect:", null);
+ } catch (e) {}
+ try {
+ if (view.respondsToSelector_("_setGlassContainerEffect:")) view.call("_setGlassContainerEffect:", null);
+ } catch (e) {}
+ stripGlass(view, key, is(view, glassViewType) ? "effect" : undefined);
+ if (is(view, glassViewType)) assign(view, key, false, "effect");
+ try {
+ for (const kid of view.subviews() || []) stripGlassDeep(kid, key, depth + 1);
+ } catch (e) {}
+ }
  function classicClearButton(view) {
  if (!view || !on("notifications") || updating) return;
- stripGlass(view, "notifications");
+ stripGlassDeep(view, "notifications", 0);
+ try { view.setTintColor_(cls("UIColor").whiteColor()); } catch (e) {}
+ tintQuickGlyphs(view, 0);
  try {
- for (const kid of view.subviews() || []) {
- stripGlass(kid, "notifications");
- if (is(kid, glassViewType)) assign(kid, "notifications", false, "effect");
+ const box = view.bounds();
+ const side = Math.min(box[2], box[3]);
+ if (side >= 24 && side <= 80 && Math.abs(box[2] - box[3]) <= 8) {
+ try { view.setClipsToBounds_(true); } catch (e) {}
+ try {
+ view.layer().setCornerCurve_("continuous");
+ view.layer().setCornerRadius_(side / 2);
+ } catch (e) {}
+ panelIn(view, quickTag, true, thin, null, side / 2);
  }
  } catch (e) {}
- try { view.setTintColor_(cls("UIColor").whiteColor()); } catch (e) {}
+ }
+ function frostSmallNotificationControls() {
+ if (!on("notifications")) return;
+ const seen = [];
+ function walk(view, depth) {
+ if (!view || depth > 8 || seen.length > 80) return;
+ seen.push(view);
+ try {
+ if (smallNotificationControl(view)) {
+ let name = "";
+ try { name = String(view.call("class")); } catch (e) {}
+ if (viewHasGlass(view) || is(view, glassViewType) || /Button|Symbol|Toggle|Clear|Count|Control/.test(name))
+ classicClearButton(view);
+ }
+ } catch (e) {}
+ try {
+ for (const kid of view.subviews() || []) walk(kid, depth + 1);
+ } catch (e) {}
+ }
+ each("NCGlassGroupView", group => walk(group, 0));
+ each("NCNotificationStructuredListView", list => walk(list, 0));
  }
  function refreshQuickActions() {
  if (!on("system")) {
@@ -826,6 +945,9 @@ function installKeyboard18(install) {
  each("NCSymbolButton", classicClearButton);
  each("NCInsetGroupedButton", classicClearButton);
  each("NCNotificationAppSectionListHeaderOptionsButton", classicClearButton);
+ each("NCToggleControl", classicClearButton);
+ each("NCToggleControlPair", classicClearButton);
+ frostSmallNotificationControls();
  }
  }
  function refreshGlassHosts() {
