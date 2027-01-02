@@ -107,23 +107,23 @@
   {
    "id": "com.fluxxis.noliquidglass",
    "name": "NoLiquidGlass",
-   "version": "1.6",
+   "version": "1.7",
    "author": "Fluxxis, after meowfox",
    "description": "Revert Liquid Glass. Port of noglass by meowfox: https://x.com/themeowfox. Original repo: https://jinsb.meowfox.net",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.noliquidglass-1.6.json",
-   "sha256": "2c7c1a839ae07ba5bade0fe3aec4ffc3c23d16f32a70bed45cfa8ddb48b7eece",
+   "file": "packages/com.fluxxis.noliquidglass-1.7.json",
+   "sha256": "a47b6e21b1c387d95b080f3afa560fdabc335b790a32019c177ab585d22ac0c3",
    "icon": "icons/com.fluxxis.noliquidglass.png"
   },
   {
    "id": "com.fluxxis.notifydump",
    "name": "NotifyDump",
-   "version": "1.0",
+   "version": "1.1",
    "author": "Fluxxis",
    "description": "Read-only dump of lock screen and banner notifications. Writes classes, glass methods and live view trees to the jinsb Log. Does not change how notifications look.",
    "section": "Lock Screen",
-   "file": "packages/com.fluxxis.notifydump-1.0.json",
-   "sha256": "483abb4df3530b278795d705afa5eecbdd2fc4b17abaa54cd4274a1a3decc548",
+   "file": "packages/com.fluxxis.notifydump-1.1.json",
+   "sha256": "0c78da02145eee6e9b3d181ce8bad9a3b94878f53dea3afa0f630e2c38ebad05",
    "icon": "icons/com.fluxxis.notifydump.png"
   },
   {

@@ -1,8 +1,8 @@
-// NotifyDump 1.0 for 34306/jinsb (iOS 27)
+// NotifyDump 1.1 for 34306/jinsb (iOS 27)
 // Read-only dump of notification glass classes and live lock-screen / banner views.
 // No hooks, no layout walks from JS, no visual changes.
 
-const VERSION = "1.0";
+const VERSION = "1.1";
 const CLASS_NAMES = [
   "UIGlassEffect",
   "UIGlassContainerEffect",
@@ -182,6 +182,7 @@ function scanViews() {
       if (dumpedViews.has(key)) continue;
       if (dumpedViews.size >= MAX_DUMPS) {
         say("dump limit reached");
+        stopWatching();
         return;
       }
       dumpedViews.add(key);
@@ -193,6 +194,10 @@ function scanViews() {
   if (!foundNew && dumpedViews.size === 0 && !emptyLogged) {
     emptyLogged = true;
     say("no notification views yet; lock the phone or open Notification Center, then open Log");
+  }
+  if (dumpedViews.size > 0 && foundNew === 0) {
+    say("dump complete, watch stopped");
+    stopWatching();
   }
 }
 function stopWatching() {

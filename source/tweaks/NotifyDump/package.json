@@ -1,7 +1,7 @@
 {
   "id": "com.fluxxis.notifydump",
   "name": "NotifyDump",
-  "version": "1.0",
+  "version": "1.1",
   "author": "Fluxxis",
   "section": "Lock Screen",
   "description": "Read-only dump of lock screen and banner notifications. Writes classes, glass methods and live view trees to the jinsb Log. Does not change how notifications look.",

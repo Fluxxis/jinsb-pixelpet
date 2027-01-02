@@ -25,8 +25,8 @@
 | Island Topo | 3.6 | Island | Топографические линии в Dynamic Island |
 | LineageQS | 1.5 | Control Center | Android-панель вместо Control Center; плитки не закрывают панель |
 | Notisland | 1.0 | System | Уведомления внутри Dynamic Island |
-| NoLiquidGlass | 1.6 | SpringBoard | Возвращает вид без Liquid Glass: порт noglass от meowfox |
-| NotifyDump | 1.0 | Lock Screen | Только читает уведомления и пишет классы, стекло и дерево view во вкладку Log |
+| NoLiquidGlass | 1.7 | SpringBoard | Возвращает вид без Liquid Glass: порт noglass от meowfox |
+| NotifyDump | 1.1 | Lock Screen | Только читает уведомления и пишет классы, стекло и дерево view во вкладку Log |
 | PhoshHome | 1.0 | Home Screen | Телефонный Linux: панель, часы, избранное, шторка приложений свайпом вверх |
 | PixelPet | 1.3 | Home Screen | Плавающий пиксель-питомец, 24 персонажа |
 | Qennnt Windows | 1.11 | SpringBoard | Долгое нажатие на карточку в App Switcher открывает приложение в окне |
