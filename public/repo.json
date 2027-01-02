@@ -107,12 +107,12 @@
   {
    "id": "com.fluxxis.noliquidglass",
    "name": "NoLiquidGlass",
-   "version": "1.0",
+   "version": "1.1",
    "author": "Fluxxis",
-   "description": "Removes Liquid Glass from the dock, folders, widgets and other SpringBoard surfaces, and takes the glass shine off app icons.",
+   "description": "Turns Liquid Glass back into the frosted iOS 18 look: dock, folders, widgets and other surfaces get blur instead of clear glass, and icons lose the glass shine.",
    "section": "SpringBoard",
-   "file": "packages/com.fluxxis.noliquidglass-1.0.json",
-   "sha256": "87258913605a7ddd330f45e9e443038ec4346b22789eed2e1b047c470df8ce85",
+   "file": "packages/com.fluxxis.noliquidglass-1.1.json",
+   "sha256": "daeb76063ed79fff66fd94fe1644ad42991be809fefbcd0e85fe7399dec6c909",
    "icon": "icons/com.fluxxis.noliquidglass.png"
   },
   {
