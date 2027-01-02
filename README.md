@@ -1,34 +1,57 @@
-# PixelPet для `34306/jinsb` (iOS 27)
+# qennnt
 
-Плавающий пиксель-арт питомец с **24 персонажами** (6 парней, 6 животных, 12 девушек) и реакциями на зарядку, низкий заряд (`<=20%`), музыку, ночное время (`00:00–07:00`) и беззвучный режим (анимация обиды с пузырём `...`).
+Источник твиков для [`34306/jinsb`](https://github.com/34306/jinsb) на iOS 27. В приложении источник называется **qennnt**.
 
-## Подключение как источник в `jinsb` (Sources)
+## Подключение в jinsb
 
-Вставьте одну из ссылок во вкладку **Sources** приложения `jinsb`:
+Вкладка **Sources** → добавьте одну из ссылок:
 
-- **GitHub Pages (основная):** `https://fluxxis.github.io/jinsb-pixelpet/repo.json`
-- **Raw GitHub (запасная):** `https://raw.githubusercontent.com/Fluxxis/jinsb-pixelpet/main/public/repo.json`
+- **GitHub Pages:** `https://fluxxis.github.io/jinsb-pixelpet/repo.json`
+- **Raw GitHub:** `https://raw.githubusercontent.com/Fluxxis/jinsb-pixelpet/main/public/repo.json`
 
-## Структура репозитория
+После этого пакеты появятся в каталоге. Для твиков SpringBoard: Tweaks → включить → Inject. Hide Telegram Plaque ставится через **Apps** → Telegram → Inject.
+
+## Пакеты
+
+| Твик | Версия | Раздел | Что делает |
+| --- | --- | --- | --- |
+| AppData | 1.1.1 | Home Screen | Зажмите иконку или свайпните вверх: версия, папки, bundle ID, бейдж, кэш, настройки |
+| CloseMultitâche | 1.8 | App Switcher | Стеклянная кнопка в App Switcher закрывает все приложения сразу |
+| DockPlus | 1.1 | Dock | Прячет фон дока, до 8 иконок; можно скрыть подписи. Не для iPad и iPhone Duo |
+| FlexClock | 0.8 | Lock Screen | Часы на локскрине из картинок: Базовый, Девочки, Pixel, CRT, Sakura |
+| GlassBadge | 2.0 | Utilities | Стеклянный бейдж с цифрами или скрытие бейджей |
+| Hide Telegram Plaque | 1.0 | Apps | Прячет верхнюю плашку Telegram |
+| Island Glow | 0.2 | SpringBoard | Цветное свечение вокруг Dynamic Island |
+| Island Topo | 3.6 | Island | Топографические линии в Dynamic Island |
+| LineageQS | 1.5 | Control Center | Android-панель вместо Control Center; плитки не закрывают панель |
+| Notisland | 1.0 | System | Уведомления внутри Dynamic Island |
+| PixelPet | 1.3 | Home Screen | Плавающий пиксель-питомец, 24 персонажа |
+| Qennnt Windows | 1.11 | SpringBoard | Долгое нажатие на карточку в App Switcher открывает приложение в окне |
+
+## Структура
 
 ```text
 jinsb-pixelpet/
-├── public/                   # Готовый источник (repo.json + packages/ + icons/) для вкладки Sources в jinsb
-├── source/                   # Исходник пакета (source.json + tweaks/PixelPet/package.json + tweak.js)
-├── Resources/PixelPet/       # Все 24 прозрачных PNG + catalog.json + 7 пиксельных FX-иконок
-├── Tweaks/PixelPet/          # Нативный Objective-C модуль (для форка 34306/jinsb)
-└── Tools/                    # slice_pets.py, generate_fx.py, build_jinsb_source.py
+├── public/                 # Готовый источник для Sources (repo.json, packages/, icons/)
+├── source/                 # Исходники: source.json + tweaks/<Name>/
+├── Resources/PixelPet/     # PNG персонажей PixelPet и FX-иконки
+├── Tweaks/PixelPet/        # Нативный Objective-C модуль PixelPet (опционально)
+└── Tools/                  # build_jinsb_source.py и скрипты ассетов
 ```
-
-## Нативный Objective-C модуль (опционально для форка `34306/jinsb`)
-
-1. Скопируйте `Tweaks/PixelPet/` в исходники форка `jinsb` (`arm64e`).
-2. Скопируйте `Resources/PixelPet/` в ресурсы бандла (или в `Documents/jinsb/Pets/`).
-3. В точке старта SpringBoard вызовите `[[JPUPetManager shared] start];`.
-4. В меню настроек `jinsb` откройте `JPUPetSettingsViewController`.
 
 ## Пересборка источника
 
 ```bash
 python Tools/build_jinsb_source.py
 ```
+
+Скрипт собирает `public/repo.json` и пакеты из `source/tweaks/`. GitHub Pages публикует папку `public/` при пуше в `main`.
+
+## PixelPet (нативный модуль)
+
+Опционально, только если собираете форк `34306/jinsb` (`arm64e`):
+
+1. Скопируйте `Tweaks/PixelPet/` в исходники форка.
+2. Скопируйте `Resources/PixelPet/` в ресурсы бандла (или в `Documents/jinsb/Pets/`).
+3. В точке старта SpringBoard вызовите `[[JPUPetManager shared] start];`.
+4. В меню настроек jinsb откройте `JPUPetSettingsViewController`.
