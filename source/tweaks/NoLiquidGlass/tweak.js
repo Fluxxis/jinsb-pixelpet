@@ -1,4 +1,4 @@
-// NoLiquidGlass 1.9 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 2.0 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
 // 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
@@ -6,6 +6,7 @@
 // 1.7 keeps the classic notification look off the lock-screen layout path.
 // 1.8 keeps older notifications matte and reapplies after the wake glass pass.
 // 1.9 blocks glass again whenever a notification platter is reconfigured.
+// 2.0 clears iOS 27 _glassEffect on search, folders, Control Center and keyboard.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -69,6 +70,7 @@ function installKeyboard18(install) {
  const style = key => {
  if (key === "dock") return pref("thick") ? thick : ultraThin;
  if (key === "tiles" || key === "custom") return ccDark;
+ if (key === "keyboard") return thin;
  return key === "notifications" ? thin : ultraThin;
  };
  function blur(n) {
@@ -324,6 +326,7 @@ function installKeyboard18(install) {
  });
  function searchPill(view) {
  if (!on("spotlight")) return;
+ stripGlass(view,"spotlight");
  // 24A435 setBackgroundView: sends sbh_applySearchPillGlass... to self.
  // The provider may return a detached MTMaterialView for transitions.
  homePanel(view,pillTag);
@@ -591,6 +594,84 @@ function installKeyboard18(install) {
  return orig();
  });
 
+ // iOS 27 stores Liquid Glass on _glassEffect / _UIViewGlass. Clearing only
+ // the older sbh_apply*Glass path leaves the new material in place.
+ function viewHasGlass(view) {
+ if (!view) return false;
+ try { if (isEffect(view.call("_glassEffect"))) return true; } catch (e) {}
+ try { if (glass && is(view.call("_background"), glass)) return true; } catch (e) {}
+ try { if (is(view, glassViewType) && isEffect(view.effect())) return true; } catch (e) {}
+ return false;
+ }
+ function nearClockSpacer(view) {
+ let cur = view;
+ for (let i = 0; i < 6 && cur; i++) {
+ if (isClockSpacerCard(cur)) return true;
+ try { if (spacerHost && cur.isKindOfClass_(spacerHost)) return true; } catch (e) {}
+ try { cur = cur.superview(); } catch (e) { return false; }
+ }
+ return false;
+ }
+ function skipSystemGlass(view) {
+ if (nearClockSpacer(view)) return true;
+ try {
+ const name = String(view.call("class"));
+ if (name === "UIKBBackdropView" || name === "UIKBVisualEffectView") return true;
+ } catch (e) {}
+ try {
+ if (on("notifications") && (isNotificationContent(view) || isNotificationCard(view) || ancestorMatch(view, 6)))
+ return true;
+ } catch (e) {}
+ return false;
+ }
+ function stripGlass(view, key, channel) {
+ if (!view || !on(key) || updating || nearClockSpacer(view) || !viewHasGlass(view)) return;
+ updating = true;
+ try {
+ try {
+ if (view.respondsToSelector_("_setGlassEffect:") && view.call("_glassEffect"))
+ view.call("_setGlassEffect:", null);
+ } catch (e) {}
+ } finally { updating = false; }
+ if (channel === "effect" || is(view, glassViewType)) assign(view, key, false, "effect");
+ else assign(view, key, channel === "clear");
+ }
+ function hookGlassHost(name, key, channel) {
+ install(name, "_setGlassEffect:", (view, orig, effect) => {
+ orig();
+ if (!effect || updating || !on(key)) return;
+ if (key === "system" && skipSystemGlass(view)) return;
+ stripGlass(view, key, channel);
+ });
+ install(name, "_setBackground:", (view, orig, material) => {
+ if (updating || !material || !on(key) || !is(material, glass)) return orig();
+ if (key === "system" && skipSystemGlass(view)) return orig();
+ orig(blur(style(key)));
+ });
+ }
+ hookGlassHost("SBFolderIconImageView", "folders");
+ hookGlassHost("SBHSearchPillView", "spotlight");
+ hookGlassHost("SBHSearchTextField", "spotlight");
+ hookGlassHost("CCUIContentModuleContentContainerView", "tiles");
+ hookGlassHost("UIKBBackdropView", "keyboard", "effect");
+ hookGlassHost("UIKBVisualEffectView", "keyboard", "effect");
+ hookGlassHost("UIVisualEffectView", "system", "effect");
+ function refreshGlassHosts() {
+ if (on("folders")) each("SBFolderIconImageView", view => stripGlass(view, "folders"));
+ if (on("spotlight")) {
+ each("SBHSearchPillView", view => stripGlass(view, "spotlight"));
+ each("SBHSearchTextField", view => stripGlass(view, "spotlight"));
+ }
+ if (on("tiles")) each("CCUIContentModuleContentContainerView", view => stripGlass(view, "tiles"));
+ if (on("keyboard")) {
+ each("UIKBBackdropView", view => stripGlass(view, "keyboard", "effect"));
+ each("UIKBVisualEffectView", view => stripGlass(view, "keyboard", "effect"));
+ }
+ if (on("system")) each("UIVisualEffectView", view => {
+ if (!skipSystemGlass(view)) stripGlass(view, "system", "effect");
+ });
+ }
+
  // Preserve UIKit's own transforms, clipping and animation timing. Type
  // checks exclude ordinary blur, color, vibrancy and structural glass groups.
  install("UIView","_setBackground:",(view,orig,material) => {
@@ -674,6 +755,7 @@ function installKeyboard18(install) {
  for (const view of controller.containerViewPlatters() || []) platter(view);
  }
  function applyTile(view) {
+ stripGlass(view,"tiles");
  if (!view.moduleProvidesOwnPlatter()) modulePanel(view,tileTag);
  else panelIn(view,tileTag,false);
  }
@@ -1092,9 +1174,7 @@ function installKeyboard18(install) {
  each(name,v => homePanel(v,podTag));
  each(categoryList,v => categoryPanel(v));
  each("SBFolderBackgroundView",v => assign(v,"folders",true));
- each("SBFolderIconImageView",view => {
- if (view.sbh_hasGlass()) assign(view,"folders");
- });
+ each("SBFolderIconImageView",view => stripGlass(view,"folders"));
  }
  if (on("dock")) {
  each("SBDockView",v => assign(v.backgroundView(),"dock",true));
@@ -1104,9 +1184,7 @@ function installKeyboard18(install) {
  each("SBHSearchPillView",searchPill);
  each(accessory,refreshAccessory);
  each(simpleSearch,v => assign(v,"spotlight",true));
- each("SBHSearchTextField",v => {
- if (is(v.call("_background"),glass)) assign(v,"spotlight",true);
- });
+ each("SBHSearchTextField",v => stripGlass(v,"spotlight"));
  }
  }
  install("SBHLibraryPodFolderView","didMoveToWindow",(view,orig) => {
@@ -1141,6 +1219,7 @@ function installKeyboard18(install) {
  }
  }
  refreshNotifications();
+ refreshGlassHosts();
  function refreshPanel(view) {
  const key = panelKeys.get(view.tag());
  if (key) {
