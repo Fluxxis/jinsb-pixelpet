@@ -1,7 +1,7 @@
 {
   "id": "com.fluxxis.noliquidglass",
   "name": "NoLiquidGlass",
-  "version": "1.2",
+  "version": "1.3",
   "author": "Fluxxis, after meowfox",
   "section": "SpringBoard",
   "description": "Revert Liquid Glass. Port of noglass by meowfox: https://x.com/themeowfox. Original repo: https://jinsb.meowfox.net",
@@ -35,6 +35,16 @@
       "title": "Notification Backgrounds",
       "kind": "switch",
       "default": true
+    },
+    {
+      "key": "messages",
+      "title": "Messages & Message Banners",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "kind": "note",
+      "title": "Message banners, lock screen notifications and reply UI in SpringBoard. The Messages app itself cannot be injected: jinsb does not support built-in apps."
     },
     {
       "key": "keyboard",

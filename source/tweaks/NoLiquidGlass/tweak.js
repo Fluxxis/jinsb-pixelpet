@@ -57,14 +57,26 @@ function installKeyboard18(install) {
  log("noglass 0.1 " + label);
  }
  let active = true, updating = false;
- const on = key => active && !!pref(key) && (key !== "custom" || !!pref("tiles"));
+ const prefOn = (key, fallback = false) => { const v = pref(key); return v === null || v === undefined ? fallback : !!v; };
+ const on = key => active && (key === "messages" ? prefOn("messages", true) : !!pref(key)) && (key !== "custom" || !!pref("tiles"));
  const is = (view, type) => !!(view && type && view.isKindOfClass_(type));
  const isEffect = effect => effect && effectClasses.some(c => is(effect, c));
  const style = key => {
  if (key === "dock") return pref("thick") ? thick : ultraThin;
  if (key === "tiles" || key === "custom") return ccDark;
- return key === "notifications" ? thin : ultraThin;
+ return key === "notifications" || key === "messages" ? thin : ultraThin;
  };
+ const className = view => { try { return String(view.call("class") || ""); } catch (e) { return ""; } };
+ const ancestorMatch = (view, re) => {
+ for (let v = view, i = 0; v && i < 14; i++) {
+ if (re.test(className(v))) return true;
+ try { v = v.superview(); } catch (e) { break; }
+ }
+ return false;
+ };
+ const looksLikeNotification = view => ancestorMatch(view, /NCNotification|NCPlatter|PLPlatter|SBNotification|CSCoverSheet|BNBanner/);
+ const looksLikeMessage = view => ancestorMatch(view, /^CK|CKGlass|ChatKit|IMUI|Messages/);
+ const wantMessages = () => on("messages") || on("notifications");
  function blur(n) {
  if (!effects.has(n)) effects.set(n, cls("UIBlurEffect").effectWithStyle_(n));
  return effects.get(n);
@@ -387,16 +399,80 @@ function installKeyboard18(install) {
 
  // Keep the native material recipe, shadow and grouping used by PlatterKit.
  // PLPlatterView tests this before it removes its own background views.
- install("PLPlatterView","_shouldConfigureGlass",(card,orig) => {
- if (on("notifications") && is(card,cls("NCPlatterView"))) return false;
+ const skipPlatterGlass = card => (on("notifications") || on("messages")) && (is(card,cls("NCPlatterView")) || looksLikeNotification(card) || looksLikeMessage(card));
+ for (const platter of ["PLPlatterView","NCPlatterView"]) {
+ install(platter,"_shouldConfigureGlass",(card,orig) => skipPlatterGlass(card) ? false : orig());
+ install(platter,"_configureGlassIfNecessary",(card,orig) => {
+ if (!skipPlatterGlass(card)) return orig();
+ assign(card, looksLikeMessage(card) && on("messages") ? "messages" : "notifications", true);
+ return false;
+ });
+ install(platter,"layoutSubviews",(card,orig) => {
+ orig();
+ if (skipPlatterGlass(card)) frostSurface(card, looksLikeMessage(card) && on("messages") ? "messages" : "notifications");
+ });
+ }
+ install("CSCoverSheetViewController","_shouldAllowGlassCoverSheet",(controller,orig) =>
+ on("notifications") || on("messages") ? false : orig());
+ install("UIView","nc_configureGlassWithGlassConfiguration:",(view,orig,config) => {
+ if (!config || !(on("notifications") || on("messages")) || updating) return orig();
+ assign(view, looksLikeMessage(view) && on("messages") ? "messages" : "notifications");
+ });
+ let frosting = false;
+ function hasGlass(view) {
+ const n = className(view);
+ if (/Platter|Glass|Material|Background|VisualEffect|CKMessageEntry|CKGlass/.test(n)) return true;
+ try { if (view.respondsToSelector_("_glassEffect") && view.call("_glassEffect")) return true; } catch (e) {}
+ try { const bg = view.respondsToSelector_("_background") ? view.call("_background") : null; if (bg && is(bg, glass)) return true; } catch (e) {}
+ try { if (is(view, glassViewType) && isEffect(view.effect())) return true; } catch (e) {}
+ return false;
+ }
+ function frostSurface(view, key) {
+ if (key === "messages" && !on("messages") && on("notifications")) key = "notifications";
+ if (!view || !on(key) || updating || frosting) return;
+ frosting = true;
+ try {
+ try { if (view.respondsToSelector_("ck_removeGlassBackground")) view.ck_removeGlassBackground(); } catch (e) {}
+ try { if (view.respondsToSelector_("__ck_removePortalGlassEffect")) view.__ck_removePortalGlassEffect(); } catch (e) {}
+ try { if (view.respondsToSelector_("_setGlassEffect:")) view.call("_setGlassEffect:", null); } catch (e) {}
+ try { if (view.respondsToSelector_("_setGlassContainerEffect:")) view.call("_setGlassContainerEffect:", null); } catch (e) {}
+ assign(view, key, true);
+ } finally { frosting = false; }
+ }
+ function frostTree(root, key, depth = 0) {
+ if (!root || depth > 10) return;
+ if (hasGlass(root) || depth === 0) frostSurface(root, key);
+ try { for (const sub of root.subviews()) frostTree(sub, key, depth + 1); } catch (e) {}
+ }
+ const glassSet = (view, orig, effect, key) => {
+ if (updating || !effect) return orig();
+ orig(null);
+ frostSurface(view, key);
+ };
+ install("UIView","_setGlassEffect:",(view,orig,effect) => {
+ if (frosting) return orig();
+ if (wantMessages() && (looksLikeMessage(view) || looksLikeNotification(view))) return glassSet(view, orig, effect, looksLikeMessage(view) && on("messages") ? "messages" : "notifications");
+ if (on("system")) return glassSet(view, orig, effect, "system");
  return orig();
  });
- install("CSCoverSheetViewController","_shouldAllowGlassCoverSheet",(controller,orig) =>
- on("notifications") ? false : orig());
- install("UIView","nc_configureGlassWithGlassConfiguration:",(view,orig,config) => {
- if (!config || !on("notifications") || updating) return orig();
- assign(view,"notifications");
+ install("UIView","_setGlassContainerEffect:",(view,orig,effect) => {
+ if (frosting) return orig();
+ if (wantMessages() && (looksLikeMessage(view) || looksLikeNotification(view))) return glassSet(view, orig, effect, looksLikeMessage(view) && on("messages") ? "messages" : "notifications");
+ if (on("system")) return glassSet(view, orig, effect, "system");
+ return orig();
  });
+ for (const selector of ["ck_applyGlassBackground","ck_applyGlassBackgroundWithFlexible:","ck_applyGlassBackgroundWithSmoothness:","ck_applyGlassBackgroundWithSmoothness:flexible:","ck_applyGlassBackgroundWithTintColor:","ck_applyGlassBackgroundUsingAdaptive:smoothness:flexible:","ck_applyGlassGroup","__ck_applyPortalGlassEffect"]) {
+ install("UIView", selector, (view, orig) => {
+ if (!wantMessages()) return orig();
+ frostSurface(view, "messages");
+ });
+ }
+ for (const name of ["NCNotificationShortLookView","NCNotificationLongLookView","NCNotificationListCell"]) {
+ install(name, "layoutSubviews", (view, orig) => {
+ orig();
+ if (wantMessages()) frostTree(view, looksLikeMessage(view) && on("messages") ? "messages" : "notifications");
+ });
+ }
 
  // Preserve UIKit's own transforms, clipping and animation timing. Type
  // checks exclude ordinary blur, color, vibrancy and structural glass groups.
@@ -947,7 +1023,10 @@ function installKeyboard18(install) {
  button.setUseTintedGlassAppearance_(true);
  }
  }
- each("NCPlatterView",card => card.setNeedsLayout());
+ each("NCPlatterView",card => { card.setNeedsLayout(); if (wantMessages()) frostTree(card, looksLikeMessage(card) && on("messages") ? "messages" : "notifications"); });
+ if (wantMessages()) {
+ for (const name of ["NCNotificationShortLookView","NCNotificationLongLookView","NCNotificationListCell"]) each(name, view => frostTree(view, looksLikeMessage(view) && on("messages") ? "messages" : "notifications"));
+ }
  function refreshPanel(view) {
  const key = panelKeys.get(view.tag());
  if (key) {
