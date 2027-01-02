@@ -1,4 +1,4 @@
-// NoLiquidGlass 2.4 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 2.5 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
 // 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
@@ -11,6 +11,7 @@
 // 2.2 keeps the lock-screen clock clear and puts a round blur on the two buttons.
 // 2.3 sizes that blur to the inner 58 pt circle, not the 94 pt hit area.
 // 2.4 keeps both lock-screen glyphs white and frosts the notification clear button.
+// 2.5 uses the iOS 27 clear-control classes, because the old names are gone.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -538,9 +539,11 @@ function installKeyboard18(install) {
  return;
  }
  each("NCPlatterView", classicNotificationCard);
- each("NCNotificationListClearButton", classicClearButton);
- each("NCNotificationClearAllView", classicClearButton);
- each("NCMaterialButton", classicClearButton);
+ each("NCNotificationListCoalescingControlsView", classicClearButton);
+ each("NCNotificationListCountIndicatorButton", classicClearButton);
+ each("NCSymbolButton", classicClearButton);
+ each("NCInsetGroupedButton", classicClearButton);
+ each("NCNotificationAppSectionListHeaderOptionsButton", classicClearButton);
  }
  install("PLPlatterView","_shouldConfigureGlass",(card,orig) => {
  if (on("notifications") && is(card,cls("NCPlatterView")) && !isClockSpacerCard(card)) return false;
@@ -590,7 +593,7 @@ function installKeyboard18(install) {
  refreshNotifications();
  scheduleNotificationRefresh();
  });
- for (const name of ["NCNotificationListClearButton","NCNotificationClearAllView","NCMaterialButton"]) {
+ for (const name of ["NCNotificationListCoalescingControlsView","NCNotificationListCountIndicatorButton","NCSymbolButton","NCInsetGroupedButton","NCNotificationAppSectionListHeaderOptionsButton"]) {
  install(name, "didMoveToWindow", (view, orig) => {
  orig();
  if (view.window()) classicClearButton(view);
@@ -818,9 +821,11 @@ function installKeyboard18(install) {
  });
  each("CSProminentButtonsView", classicProminentButtons);
  if (on("notifications")) {
- each("NCNotificationListClearButton", classicClearButton);
- each("NCNotificationClearAllView", classicClearButton);
- each("NCMaterialButton", classicClearButton);
+ each("NCNotificationListCoalescingControlsView", classicClearButton);
+ each("NCNotificationListCountIndicatorButton", classicClearButton);
+ each("NCSymbolButton", classicClearButton);
+ each("NCInsetGroupedButton", classicClearButton);
+ each("NCNotificationAppSectionListHeaderOptionsButton", classicClearButton);
  }
  }
  function refreshGlassHosts() {

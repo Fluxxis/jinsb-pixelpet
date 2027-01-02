@@ -1,8 +1,8 @@
-// GlassDump 1.5 for 34306/jinsb (iOS 27)
+// GlassDump 1.6 for 34306/jinsb (iOS 27)
 // Read-only dump of Liquid Glass on the current SpringBoard screen.
 // No hooks, no visual changes. Walks only known glass hosts, not the whole tree.
 
-const VERSION = "1.5";
+const VERSION = "1.6";
 const CLASS_NAMES = [
   "UIGlassEffect",
   "UIGlassContainerEffect",
@@ -25,6 +25,11 @@ const CLASS_NAMES = [
   "NCNotificationListClearButton",
   "NCNotificationClearAllView",
   "NCMaterialButton",
+  "NCNotificationListCoalescingControlsView",
+  "NCNotificationListCountIndicatorButton",
+  "NCSymbolButton",
+  "NCInsetGroupedButton",
+  "NCNotificationAppSectionListHeaderOptionsButton",
   "SBDockView",
   "SBFolderBackgroundView",
   "SBHLibraryPodBackgroundView",
@@ -55,6 +60,11 @@ const SCAN_CLASSES = [
   "NCNotificationListClearButton",
   "NCNotificationClearAllView",
   "NCMaterialButton",
+  "NCNotificationListCoalescingControlsView",
+  "NCNotificationListCountIndicatorButton",
+  "NCSymbolButton",
+  "NCInsetGroupedButton",
+  "NCNotificationAppSectionListHeaderOptionsButton",
   "SBDockView",
   "SBFloatingDockPlatterView",
   "SBFolderBackgroundView",
@@ -157,7 +167,7 @@ function isGlassish(view) {
     }
   } catch (e) {}
   const name = cname(view);
-  if (/QuickActions|CoverSheetButton/.test(name)) return true;
+  if (/QuickActions|CoverSheetButton|CoalescingControls|CountIndicator|SymbolButton|InsetGroupedButton|HeaderOptionsButton/.test(name)) return true;
   return GLASS_CLASSES.test(name);
 }
 function alphaOf(view) {
@@ -205,7 +215,7 @@ function dumpView(view, tag) {
   }
   say(bits.join(" "));
   say("chain", chain(view));
-  if (/QuickActions|CoverSheetButton/.test(cname(view))) {
+  if (/QuickActions|CoverSheetButton|CoalescingControls|CountIndicator|SymbolButton|InsetGroupedButton|HeaderOptionsButton/.test(cname(view))) {
     const kids = attempt("subviews", () => view.subviews(), []) || [];
     for (const kid of kids) {
       const kidBits = ["child", cname(kid), "frame=" + frameOf(kid)];
