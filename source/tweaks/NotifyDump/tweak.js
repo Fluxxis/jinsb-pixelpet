@@ -1,8 +1,8 @@
-// GlassDump 1.4 for 34306/jinsb (iOS 27)
+// GlassDump 1.5 for 34306/jinsb (iOS 27)
 // Read-only dump of Liquid Glass on the current SpringBoard screen.
 // No hooks, no visual changes. Walks only known glass hosts, not the whole tree.
 
-const VERSION = "1.4";
+const VERSION = "1.5";
 const CLASS_NAMES = [
   "UIGlassEffect",
   "UIGlassContainerEffect",
@@ -19,8 +19,12 @@ const CLASS_NAMES = [
   "CSCoverSheetSDFView",
   "CSQuickActionsView",
   "CSQuickActionsButton",
+  "CSProminentButtonsView",
   "CSCoverSheetButton",
   "UICoverSheetButton",
+  "NCNotificationListClearButton",
+  "NCNotificationClearAllView",
+  "NCMaterialButton",
   "SBDockView",
   "SBFolderBackgroundView",
   "SBHLibraryPodBackgroundView",
@@ -45,8 +49,12 @@ const SCAN_CLASSES = [
   "CSCoverSheetSDFView",
   "CSQuickActionsView",
   "CSQuickActionsButton",
+  "CSProminentButtonsView",
   "CSCoverSheetButton",
   "UICoverSheetButton",
+  "NCNotificationListClearButton",
+  "NCNotificationClearAllView",
+  "NCMaterialButton",
   "SBDockView",
   "SBFloatingDockPlatterView",
   "SBFolderBackgroundView",

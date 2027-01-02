@@ -1,7 +1,7 @@
 {
   "id": "com.fluxxis.notifydump",
   "name": "GlassDump",
-  "version": "1.4",
+  "version": "1.5",
   "author": "Fluxxis",
   "section": "SpringBoard",
   "description": "Read-only dump of Liquid Glass on the current SpringBoard screen: lock screen, Home Screen, folders, search, Control Center, banners and App Switcher. Writes to the jinsb Log. Does not change the look.",

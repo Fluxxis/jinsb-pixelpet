@@ -1,4 +1,4 @@
-// NoLiquidGlass 2.3 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 2.4 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
 // 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
@@ -10,6 +10,7 @@
 // 2.1 restores classic blur on lock-screen flashlight and camera buttons.
 // 2.2 keeps the lock-screen clock clear and puts a round blur on the two buttons.
 // 2.3 sizes that blur to the inner 58 pt circle, not the 94 pt hit area.
+// 2.4 keeps both lock-screen glyphs white and frosts the notification clear button.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -537,6 +538,9 @@ function installKeyboard18(install) {
  return;
  }
  each("NCPlatterView", classicNotificationCard);
+ each("NCNotificationListClearButton", classicClearButton);
+ each("NCNotificationClearAllView", classicClearButton);
+ each("NCMaterialButton", classicClearButton);
  }
  install("PLPlatterView","_shouldConfigureGlass",(card,orig) => {
  if (on("notifications") && is(card,cls("NCPlatterView")) && !isClockSpacerCard(card)) return false;
@@ -585,6 +589,16 @@ function installKeyboard18(install) {
  if (!on("notifications")) return;
  refreshNotifications();
  scheduleNotificationRefresh();
+ });
+ for (const name of ["NCNotificationListClearButton","NCNotificationClearAllView","NCMaterialButton"]) {
+ install(name, "didMoveToWindow", (view, orig) => {
+ orig();
+ if (view.window()) classicClearButton(view);
+ });
+ }
+ install("CSProminentButtonsView", "didMoveToWindow", (view, orig) => {
+ orig();
+ if (view.window()) classicProminentButtons(view);
  });
  install("UIView","nc_configureGlassWithGlassConfiguration:",(view,orig,config) => {
  if (!config || !on("notifications") || updating) return orig();
@@ -747,6 +761,45 @@ function installKeyboard18(install) {
  if (circle.layer().cornerRadius() !== radius) circle.layer().setCornerRadius_(radius);
  } catch (e) {}
  panelIn(circle, quickTag, true, ultraThin, null, Math.min(...circle.bounds().slice(2)) / 2);
+ tintQuickGlyphs(button, 0);
+ }
+ function tintQuickGlyphs(view, depth) {
+ if (!view || depth > 3) return;
+ try {
+ const name = String(view.call("class"));
+ if (name.indexOf("Glyph") >= 0 || name.indexOf("Image") >= 0)
+ view.setTintColor_(cls("UIColor").whiteColor());
+ } catch (e) {}
+ try {
+ for (const kid of view.subviews() || []) tintQuickGlyphs(kid, depth + 1);
+ } catch (e) {}
+ }
+ function classicProminentButtons(view) {
+ if (!view || !on("system") || updating) return;
+ updating = true;
+ try {
+ try {
+ if (view.respondsToSelector_("_setGlassContainerEffect:"))
+ view.call("_setGlassContainerEffect:", null);
+ } catch (e) {}
+ try {
+ if (view.respondsToSelector_("_setGlassEffect:")) view.call("_setGlassEffect:", null);
+ } catch (e) {}
+ try {
+ if (view.respondsToSelector_("_setBackground:")) view.call("_setBackground:", null);
+ } catch (e) {}
+ } finally { updating = false; }
+ }
+ function classicClearButton(view) {
+ if (!view || !on("notifications") || updating) return;
+ stripGlass(view, "notifications");
+ try {
+ for (const kid of view.subviews() || []) {
+ stripGlass(kid, "notifications");
+ if (is(kid, glassViewType)) assign(kid, "notifications", false, "effect");
+ }
+ } catch (e) {}
+ try { view.setTintColor_(cls("UIColor").whiteColor()); } catch (e) {}
  }
  function refreshQuickActions() {
  if (!on("system")) {
@@ -763,6 +816,12 @@ function installKeyboard18(install) {
  try { classicQuickAction(view.flashlightButton()); } catch (e) {}
  try { classicQuickAction(view.cameraButton()); } catch (e) {}
  });
+ each("CSProminentButtonsView", classicProminentButtons);
+ if (on("notifications")) {
+ each("NCNotificationListClearButton", classicClearButton);
+ each("NCNotificationClearAllView", classicClearButton);
+ each("NCMaterialButton", classicClearButton);
+ }
  }
  function refreshGlassHosts() {
  if (on("folders")) each("SBFolderIconImageView", view => stripGlass(view, "folders"));
