@@ -1,4 +1,4 @@
-// NoLiquidGlass 2.0 for 34306/jinsb (iOS 27)
+// NoLiquidGlass 2.2 for 34306/jinsb (iOS 27)
 // Port of noglass 0.1 by meowfox: https://jinsb.meowfox.net  https://x.com/themeowfox
 // 1.4 restores the 1.2 hooks after 1.3 froze SpringBoard with layout and glass-tree walks.
 // 1.5 strips glass from PLPlatterCustomContentView and shows the old MTMaterialView blur.
@@ -8,6 +8,7 @@
 // 1.9 blocks glass again whenever a notification platter is reconfigured.
 // 2.0 clears iOS 27 _glassEffect on search, folders, Control Center and keyboard.
 // 2.1 restores classic blur on lock-screen flashlight and camera buttons.
+// 2.2 keeps the lock-screen clock clear and puts a round blur on the two buttons.
 // Only change how SpringBoard draws the keyboard.
 function installKeyboard18(install) {
  const switches = [];
@@ -617,11 +618,30 @@ function installKeyboard18(install) {
  }
  return false;
  }
+ function wideView(view) {
+ try {
+ const box = view.bounds();
+ return box[2] >= 300 && box[3] >= 300;
+ } catch (e) { return false; }
+ }
+ function onCoverSheet(view) {
+ let cur = view;
+ for (let i = 0; i < 10 && cur; i++) {
+ try {
+ const name = String(cur.call("class"));
+ if (name === "CSCoverSheetView" || name === "CSCoverSheetWindow" || name === "SBCoverSheetWindow" ||
+ name === "NCGlassGroupView" || name === "NCNotificationStructuredListView") return true;
+ } catch (e) {}
+ try { cur = cur.superview(); } catch (e) { return false; }
+ }
+ return false;
+ }
  function skipSystemGlass(view) {
  if (nearClockSpacer(view)) return true;
+ if (wideView(view) && onCoverSheet(view)) return true;
  try {
  const name = String(view.call("class"));
- if (name === "UIKBBackdropView" || name === "UIKBVisualEffectView") return true;
+ if (name === "UIKBBackdropView" || name === "UIKBVisualEffectView" || name === "NCGlassGroupView") return true;
  } catch (e) {}
  try {
  if (on("notifications") && (isNotificationContent(view) || isNotificationCard(view) || ancestorMatch(view, 6)))
@@ -669,44 +689,58 @@ function installKeyboard18(install) {
  hookGlassHost("CSQuickActionsButton", "system");
  hookGlassHost("CSCoverSheetButton", "system");
  hookGlassHost("UICoverSheetButton", "system");
- hookGlassHost("NCGlassGroupView", "notifications", "clear");
+ const quickTag = 18180630;
  install("CSQuickActionsButton", "didMoveToWindow", (button, orig) => {
  orig();
  if (button.window()) classicQuickAction(button);
  });
- install("NCGlassGroupView", "_setGlassContainerEffect:", (view, orig, effect) => {
- orig();
- if (!effect || updating || !on("notifications")) return;
- classicNoteGroup(view);
- });
  function classicQuickAction(button) {
  if (!button || !on("system") || updating) return;
- stripGlass(button, "system");
- let bg = null;
- try { bg = button.call("_backgroundEffectView"); } catch (e) {}
- if (!bg) {
- try { bg = (button.subviews() || []).find(v => is(v, glassViewType)); } catch (e) {}
+ updating = true;
+ try {
+ try {
+ if (button.respondsToSelector_("_setGlassEffect:")) button.call("_setGlassEffect:", null);
+ } catch (e) {}
+ try {
+ if (button.respondsToSelector_("_setBackground:")) button.call("_setBackground:", null);
+ } catch (e) {}
+ } finally { updating = false; }
+ let kids = [];
+ try { kids = button.subviews() || []; } catch (e) {}
+ for (const kid of kids) {
+ try { if (kid.tag() === quickTag) continue; } catch (e) {}
+ updating = true;
+ try {
+ try {
+ if (kid.respondsToSelector_("_setGlassEffect:") && kid.call("_glassEffect"))
+ kid.call("_setGlassEffect:", null);
+ } catch (e) {}
+ } finally { updating = false; }
+ if (is(kid, glassViewType)) {
+ try { if (kid.isHidden()) kid.setHidden_(false); } catch (e) {}
+ try { if (Number(kid.alpha()) === 0) kid.setAlpha_(1); } catch (e) {}
+ assign(kid, "system", false, "effect");
  }
- if (!bg) return;
- stripGlass(bg, "system", "effect");
- try { if (bg.isHidden()) bg.setHidden_(false); } catch (e) {}
- try { if (Number(bg.alpha()) === 0) bg.setAlpha_(1); } catch (e) {}
- if (is(bg, glassViewType)) assign(bg, "system", false, "effect");
- else assign(bg, "system");
  }
- function classicNoteGroup(view) {
- if (!view || !on("notifications") || updating) return;
- stripGlass(view, "notifications", "clear");
+ const box = button.bounds();
+ const radius = Math.min(box[2], box[3]) / 2;
+ panelIn(button, quickTag, true, ultraThin, null, radius);
  }
  function refreshQuickActions() {
- if (on("system")) {
+ if (!on("system")) {
+ each("CSQuickActionsButton", button => {
+ try {
+ const panel = (button.subviews() || []).find(v => v.tag() === quickTag);
+ if (panel) panel.removeFromSuperview();
+ } catch (e) {}
+ });
+ return;
+ }
  each("CSQuickActionsButton", classicQuickAction);
  each("CSQuickActionsView", view => {
  try { classicQuickAction(view.flashlightButton()); } catch (e) {}
  try { classicQuickAction(view.cameraButton()); } catch (e) {}
  });
- }
- if (on("notifications")) each("NCGlassGroupView", classicNoteGroup);
  }
  function refreshGlassHosts() {
  if (on("folders")) each("SBFolderIconImageView", view => stripGlass(view, "folders"));
@@ -724,16 +758,36 @@ function installKeyboard18(install) {
  });
  refreshQuickActions();
  }
+ function restoreSkippedCover() {
+ updating = true;
+ try {
+ for (const view of saved.keyEnumerator().allObjects()) {
+ let restore = nearClockSpacer(view) || (wideView(view) && onCoverSheet(view));
+ try { if (String(view.call("class")) === "NCGlassGroupView") restore = true; } catch (e) {}
+ if (!restore) continue;
+ const record = saved.objectForKey_(view);
+ if (!record) continue;
+ try {
+ if (record.channel === "effect") view.setEffect_(record.original || null);
+ else view.call("_setBackground:", record.original || null);
+ } catch (e) {}
+ try {
+ if (record.color) view.setBackgroundColor_(record.color);
+ } catch (e) {}
+ saved.removeObjectForKey_(view);
+ }
+ } finally { updating = false; }
+ }
 
  // Preserve UIKit's own transforms, clipping and animation timing. Type
  // checks exclude ordinary blur, color, vibrancy and structural glass groups.
  install("UIView","_setBackground:",(view,orig,material) => {
- if (updating || !material || !on("system") || !is(material,glass)) return orig();
+ if (updating || !material || !on("system") || !is(material,glass) || skipSystemGlass(view)) return orig();
  return orig(blur(ultraThin));
  });
  for (const selector of ["setEffect:","initWithEffect:"]) {
  install("UIVisualEffectView",selector,(view,orig,effect) =>
- !updating && on("system") && isEffect(effect) ? orig(blur(ultraThin)) : orig());
+ !updating && on("system") && isEffect(effect) && !skipSystemGlass(view) ? orig(blur(ultraThin)) : orig());
  }
 
  const tile = "CCUIContentModuleContentContainerView";
@@ -1272,6 +1326,7 @@ function installKeyboard18(install) {
  }
  }
  refreshNotifications();
+ restoreSkippedCover();
  refreshGlassHosts();
  function refreshPanel(view) {
  const key = panelKeys.get(view.tag());
@@ -1284,7 +1339,7 @@ function installKeyboard18(install) {
  if (!host) return;
  view.removeFromSuperview();
  if (on("cc")) updateCC(host,true);
- } else if (on("system") && is(view,glassViewType) && isEffect(view.effect())) {
+ } else if (on("system") && is(view,glassViewType) && isEffect(view.effect()) && !skipSystemGlass(view)) {
  assign(view,"system",false,"effect");
  }
  }
