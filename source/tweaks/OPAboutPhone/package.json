@@ -1,0 +1,81 @@
+{
+  "id": "com.qennnt.opaboutphone",
+  "name": "OP About Phone",
+  "version": "1.0",
+  "author": "qennnt",
+  "section": "Settings",
+  "description": "OxygenOS-style About page with the real device name, iOS version, storage, chip, battery, RAM and cameras. Open Settings and tap About, or use Open now.",
+  "prefs": [
+    {
+      "key": "openNow",
+      "title": "Open now",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "settingsChip",
+      "title": "About button in Settings",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "heroStyle",
+      "title": "Header background",
+      "kind": "choice",
+      "default": "Gradient",
+      "options": ["Gradient", "Wallpaper"]
+    },
+    {
+      "key": "blur",
+      "title": "Blur wallpaper",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "blurAmount",
+      "title": "Blur strength",
+      "kind": "slider",
+      "default": 50,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "dim",
+      "title": "Dim header",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "dimAmount",
+      "title": "Dim strength",
+      "kind": "slider",
+      "default": 35,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "modelOverride",
+      "title": "Model override",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "versionOverride",
+      "title": "iOS version override",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "buildOverride",
+      "title": "Build override",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "kind": "note",
+      "title": "jinsb cannot inject Settings, so this page is drawn over the system. Open Settings and tap About in the top-right corner. Empty override fields use the values of this iPhone. After a respring, Inject again."
+    }
+  ]
+}

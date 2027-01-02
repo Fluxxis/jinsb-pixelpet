@@ -1,6 +1,6 @@
 {
  "name": "qennnt",
- "description": "PixelPet, PhoshHome, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, NoLiquidGlass, GlassDump, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
+ "description": "PixelPet, PhoshHome, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, NoLiquidGlass, GlassDump, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche, AppData and OP About Phone for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
   {
@@ -136,6 +136,17 @@
    "file": "packages/com.yangjiii.island-1.0.json",
    "sha256": "99ad4dfe955ad0e2f43ce0023b4f0f833ad60d6b8e87bf1b5fb6f1788b34b107",
    "icon": "icons/com.yangjiii.island.png"
+  },
+  {
+   "id": "com.qennnt.opaboutphone",
+   "name": "OP About Phone",
+   "version": "1.0",
+   "author": "qennnt",
+   "description": "OxygenOS-style About page with the real device name, iOS version, storage, chip, battery, RAM and cameras. Open Settings and tap About, or use Open now.",
+   "section": "Settings",
+   "file": "packages/com.qennnt.opaboutphone-1.0.json",
+   "sha256": "7aa4b28797c20cf1bfa0d3cd1c55337cff284a2e58822cdf6e891d992c3e110c",
+   "icon": "icons/com.qennnt.opaboutphone.png"
   },
   {
    "id": "com.fluxxis.phoshhome",
