@@ -1,6 +1,6 @@
 {
  "name": "qennnt",
- "description": "PixelPet, PhoshHome, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
+ "description": "PixelPet, PhoshHome, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, NoLiquidGlass, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
   {
@@ -40,12 +40,12 @@
   {
    "id": "local.flexclock",
    "name": "FlexClock",
-   "version": "0.8",
+   "version": "0.9",
    "author": "Lumid, after tr3tol",
-   "description": "Lock screen clock made of pictures: Базовый, Девочки, Pixel, CRT and Sakura digits, animated or still, with size, spacing and tint. For iOS 27. Port of FlexClock (GPL-3.0).",
+   "description": "Lock screen clock made of pictures: Базовый, Pixel, CRT and Sakura digits, animated or still, with size, spacing and tint. For iOS 27. Port of FlexClock (GPL-3.0).",
    "section": "Lock Screen",
-   "file": "packages/local.flexclock-0.8.json",
-   "sha256": "8127f57b92415d7f3261e053fbe847af580367c0ade7188e155529f3b634b5c7",
+   "file": "packages/local.flexclock-0.9.json",
+   "sha256": "42666ef2d5c038a8c73f9e71285e604abc43a619be85399f8bb9d3515698fd86",
    "icon": "icons/local.flexclock.png"
   },
   {
@@ -103,6 +103,17 @@
    "file": "packages/com.fluxxis.lineageqs-1.5.json",
    "sha256": "b52e9285ebf83460379f302cf81b1df11da9430a8faa9899c662c89b8946fd06",
    "icon": "icons/com.fluxxis.lineageqs.png"
+  },
+  {
+   "id": "com.fluxxis.noliquidglass",
+   "name": "NoLiquidGlass",
+   "version": "0.1",
+   "author": "Fluxxis",
+   "description": "Placeholder. Liquid Glass removal is not implemented yet.",
+   "section": "SpringBoard",
+   "file": "packages/com.fluxxis.noliquidglass-0.1.json",
+   "sha256": "6e4de059ea9fa37fa8fda7bcb744453e1e684d7279d7625263cbe222d399e814",
+   "icon": "icons/com.fluxxis.noliquidglass.png"
   },
   {
    "id": "com.yangjiii.island",

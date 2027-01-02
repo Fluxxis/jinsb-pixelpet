@@ -1,0 +1,14 @@
+{
+  "id": "com.fluxxis.noliquidglass",
+  "name": "NoLiquidGlass",
+  "version": "0.1",
+  "author": "Fluxxis",
+  "section": "SpringBoard",
+  "description": "Placeholder. Liquid Glass removal is not implemented yet.",
+  "prefs": [
+    {
+      "kind": "note",
+      "title": "This tweak is empty for now. It does nothing until the Liquid Glass removal is added."
+    }
+  ]
+}

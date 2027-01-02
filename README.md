@@ -18,13 +18,14 @@
 | AppData | 1.1.1 | Home Screen | Зажмите иконку или свайпните вверх: версия, папки, bundle ID, бейдж, кэш, настройки |
 | CloseMultitâche | 1.8 | App Switcher | Стеклянная кнопка в App Switcher закрывает все приложения сразу |
 | DockPlus | 1.1 | Dock | Прячет фон дока, до 8 иконок; можно скрыть подписи. Не для iPad и iPhone Duo |
-| FlexClock | 0.8 | Lock Screen | Часы на локскрине из картинок: Базовый, Девочки, Pixel, CRT, Sakura |
+| FlexClock | 0.9 | Lock Screen | Часы на локскрине из картинок: Базовый, Pixel, CRT, Sakura |
 | GlassBadge | 2.0 | Utilities | Стеклянный бейдж с цифрами или скрытие бейджей |
 | Hide Telegram Plaque | 1.0 | Apps | Прячет верхнюю плашку Telegram |
 | Island Glow | 0.2 | SpringBoard | Цветное свечение вокруг Dynamic Island |
 | Island Topo | 3.6 | Island | Топографические линии в Dynamic Island |
 | LineageQS | 1.5 | Control Center | Android-панель вместо Control Center; плитки не закрывают панель |
 | Notisland | 1.0 | System | Уведомления внутри Dynamic Island |
+| NoLiquidGlass | 0.1 | SpringBoard | Пока пустой твик: логика отключения Liquid Glass ещё не добавлена |
 | PhoshHome | 1.0 | Home Screen | Телефонный Linux: панель, часы, избранное, шторка приложений свайпом вверх |
 | PixelPet | 1.3 | Home Screen | Плавающий пиксель-питомец, 24 персонажа |
 | Qennnt Windows | 1.11 | SpringBoard | Долгое нажатие на карточку в App Switcher открывает приложение в окне |
