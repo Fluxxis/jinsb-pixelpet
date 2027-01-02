@@ -1,0 +1,40 @@
+{
+  "id": "com.fluxxis.phoshhome",
+  "name": "PhoshHome",
+  "version": "1.0",
+  "author": "Fluxxis",
+  "section": "Home Screen",
+  "description": "Phone Linux home screen: thin top bar, large clock, favorite capsule and an app drawer on swipe up. Hides the iOS icon grid and glass dock.",
+  "prefs": [
+    {
+      "key": "accent",
+      "title": "Accent",
+      "kind": "choice",
+      "default": "Teal",
+      "options": ["Teal", "Violet", "White", "Amber"]
+    },
+    {
+      "key": "favorites",
+      "title": "Favorites",
+      "kind": "choice",
+      "default": "5",
+      "options": ["4", "5"]
+    },
+    {
+      "key": "clock",
+      "title": "Clock on the home screen",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "hideLabels",
+      "title": "Hide names in the app drawer",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "kind": "note",
+      "title": "Swipe up to open apps. Tap a favorite to launch. Hold a favorite to unpin. Hold an app in the drawer to pin it."
+    }
+  ]
+}

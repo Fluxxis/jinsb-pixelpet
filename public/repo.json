@@ -1,6 +1,6 @@
 {
  "name": "qennnt",
- "description": "PixelPet, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
+ "description": "PixelPet, PhoshHome, LineageQS, Hide Telegram Plaque, Island Topo, Qennnt Windows, Notisland, Island Glow, GlassBadge, FlexClock, DockPlus, CloseMultitâche and AppData for jinsb (iOS 27).",
  "icon": "icon.png",
  "packages": [
   {
@@ -114,6 +114,17 @@
    "file": "packages/com.yangjiii.island-1.0.json",
    "sha256": "99ad4dfe955ad0e2f43ce0023b4f0f833ad60d6b8e87bf1b5fb6f1788b34b107",
    "icon": "icons/com.yangjiii.island.png"
+  },
+  {
+   "id": "com.fluxxis.phoshhome",
+   "name": "PhoshHome",
+   "version": "1.0",
+   "author": "Fluxxis",
+   "description": "Phone Linux home screen: thin top bar, large clock, favorite capsule and an app drawer on swipe up. Hides the iOS icon grid and glass dock.",
+   "section": "Home Screen",
+   "file": "packages/com.fluxxis.phoshhome-1.0.json",
+   "sha256": "ac8350b21cda450e42dd2f639e6f1ca3b4c1a1e48504eb1c69be8744d6144fd2",
+   "icon": "icons/com.fluxxis.phoshhome.png"
   },
   {
    "id": "com.fluxxis.pixelpet",
